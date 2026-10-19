@@ -83,6 +83,17 @@ def pack_inputs(domain: str, dest: pl.Path) -> pl.Path:
     return dest
 
 
+def fetch_outputs(domain: str, control_name: str) -> None:
+    """Unpack a published outputs asset into domains/ (a skipped
+    make_cbh_only control's CBH files, needed by the domain's others)."""
+    asset = asset_names(domain, control_name)["outputs_asset"]
+    with tempfile.TemporaryDirectory() as tmp:
+        _gh("release", "download", domain, "--pattern", asset, "--dir", tmp)
+        with tarfile.open(pl.Path(tmp) / asset) as tar:
+            tar.extractall(DOMAINS_DIR, filter="data")
+    print(f"unpacked: {asset}", flush=True)
+
+
 def pack_outputs(domain: str, control_name: str, dest: pl.Path) -> pl.Path:
     control = ControlFile(DOMAINS_DIR / domain / f"{control_name}.control")
     domain_dir = control.path.parent

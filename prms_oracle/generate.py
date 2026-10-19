@@ -16,7 +16,7 @@ import warnings
 
 import numpy as np
 
-from . import build, run
+from . import build, publish, run
 from .cbh import cbh_to_netcdf
 from .convert import convert_csvs, convert_soltab
 from .metadata import VariableTable
@@ -65,16 +65,18 @@ def generate(
     control = ControlFile(control_path(domain, control_name))
     domain_dir = control.path.parent
     makes_cbh = "make_cbh_only" in control.path.stem
-    needs_cbh = not makes_cbh and any(
-        domain_dir.glob("*make_cbh_only*.control")
-    )
-    if needs_cbh:
+    cbh_controls = sorted(domain_dir.glob("*make_cbh_only*.control"))
+    if not makes_cbh and cbh_controls:
         missing = [ff for ff in CBH_NC_FILES if not (domain_dir / ff).exists()]
         if missing:
-            raise FileNotFoundError(
-                f"{domain}: CBH files {missing} missing; run the "
-                "make_cbh_only control first"
+            # the make_cbh_only control was skipped as already published
+            cbh_control = cbh_controls[0].stem
+            print(
+                f"{domain}: CBH files {missing} missing; fetching the "
+                f"published {cbh_control} outputs",
+                flush=True,
             )
+            publish.fetch_outputs(domain, cbh_control)
 
     exe = build.ensure_exe(control.executable_desc)
     run.run_model(exe, control, log=log)

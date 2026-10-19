@@ -46,6 +46,12 @@ jobs:
           environment-file: environment.yaml
           cache-environment: true
 
+      - name: Free runner disk (sagehen_gridded writes 15 GB of csv)
+        if: runner.os == 'Linux'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
       - name: Install prms_oracle
         run: pip install -e . --no-deps
 
