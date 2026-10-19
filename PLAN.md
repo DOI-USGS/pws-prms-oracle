@@ -35,7 +35,9 @@ after download (cheap xarray arithmetic; revisit only if it proves slow).
 - `domains/<domain>/` -- the domain INPUTS (parameters, CBH, `*.control`)
   moved from `pywatershed/test_data/<domain>/` (212 MB git-tracked today).
   Domains: hru_1, drb_2yr, ucb_2yr, sagehen_5yr, sagehen_gridded_5yr,
-  fgr_ag_2yr; 17 domain x control combinations.
+  fgr_ag_2yr; 16 domain x control combinations (`sagehen_5yr/sagehen.control`,
+  full cascades with monthly output, was dropped Oct 19, 2026: pywatershed's
+  CI never ran it and nothing consumes its answers).
 - `convert/` -- the pywatershed-free run + convert scripts (from
   `test_data/generate/`: run_prms_domains, convert_prms_output_to_nc,
   prms_convert_to_netcdf, cbh_to_nc; NOT prms_diagnostic_variables).
@@ -65,7 +67,7 @@ control x platform outputs:
                        control name )
 
 Platforms: all three that pywatershed tests on -- linux-x86_64,
-macos-arm64, windows-x86_64 -- so 17 x 3 = 51 output assets per key set.
+macos-arm64, windows-x86_64 -- so 16 x 3 = 48 output assets per key set.
 Compiler = conda-forge gfortran, pinned; the pin is inside the key, so a
 compiler bump produces new keys rather than silently moving answers.
 
