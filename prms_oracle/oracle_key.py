@@ -62,15 +62,20 @@ def _excluded(rel: pl.Path, patterns) -> bool:
 
 def hash_tree(root: pl.Path, exclude=(), extra_exclude_files=()) -> str:
     """sha256 over sorted (relative path, contents) of the files under
-    ``root``."""
+    ``root``. Ordering and separators are the posix ones on every
+    platform: Windows pathlib sorts case-insensitively and str() uses
+    backslashes, which gave Windows its own keys."""
     digest = hashlib.sha256()
-    for path in sorted(pl.Path(root).rglob("*")):
-        if not path.is_file():
-            continue
-        rel = path.relative_to(root)
+    root = pl.Path(root)
+    rels = sorted(
+        (pp.relative_to(root) for pp in root.rglob("*") if pp.is_file()),
+        key=lambda rel: rel.parts,
+    )
+    for rel in rels:
         if _excluded(rel, exclude) or rel.name in extra_exclude_files:
             continue
-        digest.update(str(rel).encode())
+        path = root / rel
+        digest.update(rel.as_posix().encode())
         digest.update(b"\0")
         digest.update(path.read_bytes())
         digest.update(b"\0")
