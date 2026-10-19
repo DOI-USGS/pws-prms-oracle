@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "prms_oracle"
+version = "0.0.1"
+description = "Build PRMS, run the test domains, publish netCDF answers"
+requires-python = ">=3.11"
+dependencies = ["numpy", "netCDF4", "pandas"]
+
+[tool.setuptools]
+packages = ["prms_oracle"]
+
+[tool.setuptools.package-data]
+prms_oracle = ["variables_*.json"]
+
+[tool.ruff]
+line-length = 79
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

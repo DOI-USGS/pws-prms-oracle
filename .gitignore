@@ -1,0 +1,24 @@
+# compiled PRMS (built on demand); GSFLOW binaries are tracked
+bin/prms_*
+# PRMS build products
+prms_src/*/bin/
+prms_src/*/builddir/
+*.o
+*.mod
+*.a
+# run products inside domains
+domains/*/output*/
+domains/*/*.out
+domains/*/*.log
+domains/*/*.day
+domains/*/soltab_debug*
+domains/*/soltab_*.csv
+domains/sagehen_gridded_5yr/prcp.nc
+domains/sagehen_gridded_5yr/tmax.nc
+domains/sagehen_gridded_5yr/tmin.nc
+# python
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.DS_Store

@@ -1,0 +1,20 @@
+# The oracle's build + run + convert environment. The compiler pins are
+# part of the artifact key: bumping them produces new keys, never
+# silently different answers.
+name: prms_oracle
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.13
+  # toolchain (same pins as pywatershed; <16 see its environment.yml)
+  - gfortran>=15.2.0,<16
+  - gcc>=15.2.0,<16
+  - make
+  # converter
+  - numpy>=2.0.0
+  - netCDF4
+  - pandas>=1.4.0
+  # dev
+  - pytest
+  - ruff
