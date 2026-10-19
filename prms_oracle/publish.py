@@ -59,7 +59,10 @@ def release_asset_dates(domain: str) -> dict[str, dt.datetime]:
     """Asset name -> upload time (empty when the release does not exist)."""
     proc = _gh("release", "view", domain, "--json", "assets", check=False)
     if proc.returncode != 0:
-        return {}
+        if "release not found" in proc.stderr.lower():
+            return {}
+        # auth/network failures must not read as "no assets yet"
+        raise RuntimeError(f"gh release view {domain} failed:\n{proc.stderr}")
     return {
         aa["name"]: dt.datetime.fromisoformat(aa["createdAt"])
         for aa in json.loads(proc.stdout)["assets"]
