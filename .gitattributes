@@ -1,0 +1,4 @@
+# No end-of-line conversion anywhere: the inputs key hashes file bytes,
+# and PRMS reads the control/parameter files as written. Without this a
+# Windows checkout (CRLF) produced a second inputs key per domain.
+* -text
