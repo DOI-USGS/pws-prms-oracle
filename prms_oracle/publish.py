@@ -5,11 +5,15 @@
                                                          # outputs asset
                                                          # is published
 
-One release per domain (tag = domain name); assets are appended, never
-replaced. Runs from any branch publish (keys are content-addressed, so
-this is idempotent); only main-branch runs update the domain's
-``manifest_<domain>.json`` asset -- the record of keys consumers may
-pin (PLAN.md "Updating the oracle").
+One release per domain (tag = domain name); assets are content-keyed,
+so re-uploading one rewrites identical bytes (``--clobber``: the
+platform jobs of a domain run concurrently and may both upload the
+inputs). Runs from any branch publish; only main-branch runs record
+their keys, each job in its own fragment
+``manifest_<domain>_<control>_<platform>.json`` (no concurrent writers
+per name), and a single job after the matrix merges the fragments into
+``manifest_<domain>.json`` -- the record of keys consumers may pin
+(PLAN.md "Updating the oracle").
 """
 
 import argparse
@@ -36,9 +40,12 @@ DOMAINS_DIR = REPO_ROOT / "domains"
 def _gh(*args, check=True, **kwargs):
     repo = os.environ.get("GITHUB_REPOSITORY")
     cmd = ["gh", *args] + (["--repo", repo] if repo else [])
-    return subprocess.run(
-        cmd, check=check, text=True, capture_output=True, **kwargs
+    proc = subprocess.run(
+        cmd, check=False, text=True, capture_output=True, **kwargs
     )
+    if check and proc.returncode != 0:
+        raise RuntimeError(f"{' '.join(cmd)} failed:\n{proc.stderr}")
+    return proc
 
 
 def release_assets(domain: str) -> set[str]:
@@ -116,48 +123,88 @@ def publish(domain: str, control_name: str, update_manifest: bool) -> dict:
                 raise RuntimeError(
                     f"{asset} is {size_mb:.0f} MB > 2 GB release cap"
                 )
-            _gh("release", "upload", domain, str(path))
+            _gh("release", "upload", domain, str(path), "--clobber")
             print(f"uploaded: {asset} ({size_mb:.0f} MB)")
         if update_manifest:
-            _update_manifest(domain, names, tmp)
+            _upload_fragment(domain, names, tmp)
     return names
 
 
-def _update_manifest(domain: str, names: dict, tmp: pl.Path) -> None:
-    manifest_name = f"manifest_{domain}.json"
-    path = tmp / manifest_name
-    manifest = {"inputs": {}, "outputs": {}}
-    if manifest_name in release_assets(domain):
-        _gh(
-            "release",
-            "download",
-            domain,
-            "--pattern",
-            manifest_name,
-            "--dir",
-            str(tmp),
-        )
-        manifest = json.loads(path.read_text())
-    manifest["inputs"][names["ikey"]] = names["inputs_asset"]
-    manifest["outputs"][
-        f"{names['control']}/{names['platform']}/{names['okey']}"
-    ] = names["outputs_asset"]
-    path.write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n")
+def _upload_fragment(domain: str, names: dict, tmp: pl.Path) -> None:
+    """This job's keys, under a name only this job writes."""
+    name = f"manifest_{domain}_{names['control']}_{names['platform']}.json"
+    fragment = {
+        "inputs": {names["ikey"]: names["inputs_asset"]},
+        "outputs": {
+            f"{names['control']}/{names['platform']}/{names['okey']}": names[
+                "outputs_asset"
+            ]
+        },
+    }
+    path = tmp / name
+    path.write_text(json.dumps(fragment, indent=1, sort_keys=True) + "\n")
     _gh("release", "upload", domain, str(path), "--clobber")
-    print(f"manifest updated: {manifest_name}")
+    print(f"fragment uploaded: {name}")
+
+
+def merge_manifest(domain: str) -> dict:
+    """Fold every fragment into ``manifest_<domain>.json`` (keys
+    accumulate: the manifest lists all keys main ever produced)."""
+    manifest_name = f"manifest_{domain}.json"
+    present = release_assets(domain)
+    fragments = sorted(
+        aa
+        for aa in present
+        if aa.startswith(f"manifest_{domain}_") and aa.endswith(".json")
+    )
+    manifest = {"inputs": {}, "outputs": {}}
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = pl.Path(tmp)
+        for name in (
+            [manifest_name] if manifest_name in present else []
+        ) + fragments:
+            _gh(
+                "release",
+                "download",
+                domain,
+                "--pattern",
+                name,
+                "--dir",
+                str(tmp),
+            )
+            part = json.loads((tmp / name).read_text())
+            for section, entries in manifest.items():
+                entries.update(part.get(section, {}))
+        path = tmp / manifest_name
+        path.write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n")
+        _gh("release", "upload", domain, str(path), "--clobber")
+    print(f"{manifest_name}: {len(fragments)} fragments merged")
+    return manifest
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("domain")
-    parser.add_argument("control")
+    parser.add_argument("control", nargs="?")
     parser.add_argument(
         "--exists", action="store_true", help="only test presence"
     )
     parser.add_argument(
-        "--update-manifest", action="store_true", help="main-branch runs only"
+        "--update-manifest",
+        action="store_true",
+        help="upload this job's manifest fragment (main-branch runs only)",
+    )
+    parser.add_argument(
+        "--merge-manifest",
+        action="store_true",
+        help="merge the domain's fragments into manifest_<domain>.json",
     )
     args = parser.parse_args(argv)
+    if args.merge_manifest:
+        merge_manifest(args.domain)
+        return
+    if args.control is None:
+        parser.error("CONTROL is required unless --merge-manifest")
     if args.exists:
         names = asset_names(args.domain, args.control)
         present = names["outputs_asset"] in release_assets(args.domain)

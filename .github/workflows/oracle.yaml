@@ -61,11 +61,34 @@ jobs:
           if [[ "${GITHUB_REF_NAME}" == "main" ]]; then main_only="--update-manifest"; fi
           for name in $(python -m prms_oracle.oracle_key --controls ${{ matrix.domain }} | tr -d '\r'); do
             echo "::group::${{ matrix.domain }} $name"
-            if [[ "${{ inputs.force }}" != "true" ]] && python -m prms_oracle.publish ${{ matrix.domain }} "$name" --exists; then
-              echo "outputs asset present; skipping"
-            else
+            if [[ "${{ inputs.force }}" == "true" ]] || ! python -m prms_oracle.publish ${{ matrix.domain }} "$name" --exists; then
               python -m prms_oracle.generate ${{ matrix.domain }} "$name" --remove-csvs
-              python -m prms_oracle.publish ${{ matrix.domain }} "$name" $main_only
+            else
+              echo "outputs asset present; not regenerated"
             fi
+            # present assets are not re-packed; on main this still records the job's keys
+            python -m prms_oracle.publish ${{ matrix.domain }} "$name" $main_only
             echo "::endgroup::"
+          done
+
+  manifests:
+    # the only writer of manifest_<domain>.json: folds in the fragments
+    # the matrix jobs uploaded (publish.py). always(): a domain that
+    # failed on one platform still records the others' keys
+    name: merge manifests
+    needs: domain
+    if: always() && github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GITHUB_REPOSITORY: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -e .
+      - run: |
+          for domain in hru_1 drb_2yr ucb_2yr sagehen_5yr sagehen_gridded_5yr fgr_ag_2yr; do
+            python -m prms_oracle.publish "$domain" --merge-manifest
           done
