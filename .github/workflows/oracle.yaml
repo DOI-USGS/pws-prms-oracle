@@ -14,13 +14,13 @@ on:
       force:
         type: boolean
         description: rerun even when the outputs asset exists
+        default: false
       prune_keep:
         type: string
         default: ""
         description: >-
           if set (e.g. 2), keep only that many newest outputs assets per
           control x platform in each release and manifest
-        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
