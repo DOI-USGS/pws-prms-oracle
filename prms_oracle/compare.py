@@ -1,0 +1,118 @@
+"""Compare two directories of converted answer files variable by variable.
+
+    python -m prms_oracle.compare domains/drb_2yr/output \
+        ../pywatershed/test_data/drb_2yr/output
+
+Exact on values, dtype, coordinates, chunking, units/type/fill; the
+known pywatershed-side differences are tolerated (see
+tests/test_convert_identity.py). Used by that test and for checking a
+freshly generated run against pywatershed's files.
+"""
+
+import argparse
+import pathlib as pl
+
+import netCDF4 as nc4
+import numpy as np
+
+COMPARED_ATTRS = ("units", "dims", "type", "_FillValue")
+HRU_DIMS = {"ngw": "nhru", "nssr": "nhru"}
+
+
+def compare_variable(name: str, ref: nc4.Dataset, new: nc4.Dataset) -> None:
+    """Raise AssertionError on the first difference between the two
+    files holding variable ``name`` (``ref`` = pywatershed's)."""
+    rv, nv = ref.variables[name], new.variables[name]
+    ref_coord, new_coord = rv.dimensions[1], nv.dimensions[1]
+    if ref_coord != new_coord:
+        # pywatershed's CsvFile fell back to nhm_id for variables its
+        # yaml lacked (seg_daylight, seg_tave_sroff, ...); the PRMS
+        # declaration says nsegment
+        assert "dims" not in rv.ncattrs(), (name, "coordinate")
+        assert (ref_coord, new_coord) == ("nhm_id", "nhm_seg"), name
+    assert rv.dimensions[0] == nv.dimensions[0], name
+    np.testing.assert_array_equal(
+        ref.variables[ref_coord][:], new.variables[new_coord][:], name
+    )
+    if "time" in ref.variables:
+        rt, nt = ref.variables["time"], new.variables["time"]
+        # derived "final" files were rewritten by xarray with other units
+        np.testing.assert_array_equal(
+            nc4.num2date(rt[:], rt.units), nc4.num2date(nt[:], nt.units), name
+        )
+    if rv.dtype != nv.dtype:
+        # float32 in pywatershed only where its yaml lacked the
+        # variable; the declaration says double
+        assert (rv.dtype, nv.dtype) == (np.float32, np.float64), name
+        assert "dims" not in rv.ncattrs(), name
+    np.testing.assert_array_equal(
+        rv[:].filled(), nv[:].filled().astype(rv.dtype), name
+    )
+    assert rv.chunking() == nv.chunking(), (name, "chunking")
+    for att in COMPARED_ATTRS:
+        if att not in rv.ncattrs():
+            continue
+        assert att in nv.ncattrs(), (name, att, "missing")
+        ref_att, new_att = rv.getncattr(att), nv.getncattr(att)
+        if att == "dims":
+            if not isinstance(ref_att, str):
+                # soltab tables: pywatershed wrote its yaml tuple
+                # ('ndoy', 'nhru'); the oracle writes "ndays,nhru"
+                continue
+            new_att = HRU_DIMS.get(new_att, new_att)
+        if att == "_FillValue" and rv.dtype != nv.dtype:
+            continue
+        assert ref_att == new_att, (name, att)
+
+
+def compare_files(
+    name: str, ref_path: pl.Path, new_path: pl.Path
+) -> str | None:
+    """One-line description of the difference, or None when identical."""
+    ref, new = nc4.Dataset(ref_path), nc4.Dataset(new_path)
+    try:
+        compare_variable(name, ref, new)
+    except AssertionError as err:
+        lines = [ll.strip() for ll in str(err).splitlines() if ll.strip()]
+        return f"{name}: " + " | ".join(lines)[:400]
+    finally:
+        ref.close()
+        new.close()
+    return None
+
+
+def compare_dirs(ref_dir: pl.Path, new_dir: pl.Path) -> dict[str, list[str]]:
+    """Compare every ``*.nc`` present in both directories."""
+    ref_names = {pp.stem for pp in ref_dir.glob("*.nc")}
+    new_names = {pp.stem for pp in new_dir.glob("*.nc")}
+    report = {
+        "only_in_ref": sorted(ref_names - new_names),
+        "only_in_new": sorted(new_names - ref_names),
+        "different": [],
+        "identical": [],
+    }
+    for name in sorted(ref_names & new_names):
+        problem = compare_files(
+            name, ref_dir / f"{name}.nc", new_dir / f"{name}.nc"
+        )
+        report["different" if problem else "identical"].append(problem or name)
+    return report
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("new_dir", type=pl.Path, help="oracle output dir")
+    parser.add_argument("ref_dir", type=pl.Path, help="pywatershed output dir")
+    args = parser.parse_args(argv)
+    report = compare_dirs(args.ref_dir, args.new_dir)
+    print(f"identical: {len(report['identical'])}")
+    print(f"only in pywatershed (derived): {report['only_in_ref']}")
+    print(f"only in oracle: {report['only_in_new']}")
+    print(f"different: {len(report['different'])}")
+    for line in report["different"]:
+        print("  ", line)
+    raise SystemExit(1 if report["different"] else 0)
+
+
+if __name__ == "__main__":
+    main()
