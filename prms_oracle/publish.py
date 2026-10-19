@@ -14,9 +14,16 @@ their keys, each job in its own fragment
 per name), and a single job after the matrix merges the fragments into
 ``manifest_<domain>.json`` -- the record of keys consumers may pin
 (PLAN.md "Updating the oracle").
+
+Pruning: ``--prune-orphans`` deletes inputs/outputs assets the manifest
+does not list (branch runs' keys) once they are a week old;
+``--prune-superseded --keep N`` keeps the newest N outputs assets per
+control x platform and drops the rest from the release and the manifest
+(on demand only: a consumer commit may still pin an older key).
 """
 
 import argparse
+import datetime as dt
 import json
 import os
 import pathlib as pl
@@ -48,11 +55,33 @@ def _gh(*args, check=True, **kwargs):
     return proc
 
 
-def release_assets(domain: str) -> set[str]:
+def release_asset_dates(domain: str) -> dict[str, dt.datetime]:
+    """Asset name -> upload time (empty when the release does not exist)."""
     proc = _gh("release", "view", domain, "--json", "assets", check=False)
     if proc.returncode != 0:
-        return set()
-    return {aa["name"] for aa in json.loads(proc.stdout)["assets"]}
+        return {}
+    return {
+        aa["name"]: dt.datetime.fromisoformat(aa["createdAt"])
+        for aa in json.loads(proc.stdout)["assets"]
+    }
+
+
+def release_assets(domain: str) -> set[str]:
+    return set(release_asset_dates(domain))
+
+
+def _manifest(domain: str, tmp: pl.Path) -> dict | None:
+    name = f"manifest_{domain}.json"
+    if name not in release_assets(domain):
+        return None
+    _gh("release", "download", domain, "--pattern", name, "--dir", str(tmp))
+    return json.loads((tmp / name).read_text())
+
+
+def _upload_manifest(domain: str, manifest: dict, tmp: pl.Path) -> None:
+    path = tmp / f"manifest_{domain}.json"
+    path.write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n")
+    _gh("release", "upload", domain, str(path), "--clobber")
 
 
 def ensure_release(domain: str) -> None:
@@ -161,19 +190,15 @@ def _upload_fragment(domain: str, names: dict, tmp: pl.Path) -> None:
 def merge_manifest(domain: str) -> dict:
     """Fold every fragment into ``manifest_<domain>.json`` (keys
     accumulate: the manifest lists all keys main ever produced)."""
-    manifest_name = f"manifest_{domain}.json"
-    present = release_assets(domain)
     fragments = sorted(
         aa
-        for aa in present
+        for aa in release_assets(domain)
         if aa.startswith(f"manifest_{domain}_") and aa.endswith(".json")
     )
-    manifest = {"inputs": {}, "outputs": {}}
     with tempfile.TemporaryDirectory() as tmp:
         tmp = pl.Path(tmp)
-        for name in (
-            [manifest_name] if manifest_name in present else []
-        ) + fragments:
+        manifest = _manifest(domain, tmp) or {"inputs": {}, "outputs": {}}
+        for name in fragments:
             _gh(
                 "release",
                 "download",
@@ -186,11 +211,77 @@ def merge_manifest(domain: str) -> dict:
             part = json.loads((tmp / name).read_text())
             for section, entries in manifest.items():
                 entries.update(part.get(section, {}))
-        path = tmp / manifest_name
-        path.write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n")
-        _gh("release", "upload", domain, str(path), "--clobber")
-    print(f"{manifest_name}: {len(fragments)} fragments merged")
+        _upload_manifest(domain, manifest, tmp)
+    print(f"manifest_{domain}.json: {len(fragments)} fragments merged")
     return manifest
+
+
+def _delete_assets(domain: str, names: list[str], dry_run: bool) -> None:
+    for name in names:
+        if not dry_run:
+            _gh("release", "delete-asset", domain, name, "--yes")
+        print(f"{'would delete' if dry_run else 'deleted'}: {name}")
+
+
+def prune_orphans(
+    domain: str, min_age_days: float = 7, dry_run: bool = False
+) -> list[str]:
+    """Delete inputs/outputs assets the manifest does not list -- keys no
+    main-branch run produced, which consumers may not pin -- once older
+    than ``min_age_days`` (a branch under test keeps its assets)."""
+    dates = release_asset_dates(domain)
+    with tempfile.TemporaryDirectory() as tmp:
+        manifest = _manifest(domain, pl.Path(tmp))
+    if manifest is None:
+        print(f"{domain}: no manifest, nothing pruned")
+        return []
+    listed = set(manifest["inputs"].values()) | set(
+        manifest["outputs"].values()
+    )
+    cutoff = dt.datetime.now(dt.UTC) - dt.timedelta(days=min_age_days)
+    orphans = sorted(
+        name
+        for name, created in dates.items()
+        if name.startswith(("inputs_", "outputs_"))
+        and name not in listed
+        and created < cutoff
+    )
+    _delete_assets(domain, orphans, dry_run)
+    return orphans
+
+
+def prune_superseded(
+    domain: str, keep: int = 2, dry_run: bool = False
+) -> list[str]:
+    """Keep the newest ``keep`` outputs assets per control x platform;
+    delete the rest from the release and the manifest. Inputs assets
+    (~1 MB) are left alone."""
+    dates = release_asset_dates(domain)
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = pl.Path(tmp)
+        manifest = _manifest(domain, tmp)
+        if manifest is None:
+            print(f"{domain}: no manifest, nothing pruned")
+            return []
+        groups: dict[str, list[tuple[dt.datetime, str, str]]] = {}
+        for key, asset in manifest["outputs"].items():
+            control, platform, _okey = key.split("/")
+            if asset in dates:  # else: already deleted; drop the entry
+                groups.setdefault(f"{control}/{platform}", []).append(
+                    (dates[asset], key, asset)
+                )
+        doomed = []
+        kept = {}
+        for entries in groups.values():
+            entries.sort(reverse=True)
+            for _created, key, asset in entries[:keep]:
+                kept[key] = asset
+            doomed += [asset for _created, _key, asset in entries[keep:]]
+        _delete_assets(domain, sorted(doomed), dry_run)
+        if not dry_run:
+            manifest["outputs"] = kept
+            _upload_manifest(domain, manifest, tmp)
+    return doomed
 
 
 def main(argv=None):
@@ -210,12 +301,31 @@ def main(argv=None):
         action="store_true",
         help="merge the domain's fragments into manifest_<domain>.json",
     )
+    parser.add_argument(
+        "--prune-orphans",
+        action="store_true",
+        help="delete week-old assets the manifest does not list",
+    )
+    parser.add_argument("--min-age-days", type=float, default=7)
+    parser.add_argument(
+        "--prune-superseded",
+        action="store_true",
+        help="keep only the newest --keep outputs per control x platform",
+    )
+    parser.add_argument("--keep", type=int, default=2)
+    parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
     if args.merge_manifest:
         merge_manifest(args.domain)
         return
+    if args.prune_orphans:
+        prune_orphans(args.domain, args.min_age_days, args.dry_run)
+        return
+    if args.prune_superseded:
+        prune_superseded(args.domain, args.keep, args.dry_run)
+        return
     if args.control is None:
-        parser.error("CONTROL is required unless --merge-manifest")
+        parser.error("CONTROL is required unless --merge-manifest / --prune-*")
     if args.exists:
         names = asset_names(args.domain, args.control)
         present = names["outputs_asset"] in release_assets(args.domain)

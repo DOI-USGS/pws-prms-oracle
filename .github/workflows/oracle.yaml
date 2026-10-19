@@ -14,6 +14,12 @@ on:
       force:
         type: boolean
         description: rerun even when the outputs asset exists
+      prune_keep:
+        type: string
+        default: ""
+        description: >-
+          if set (e.g. 2), keep only that many newest outputs assets per
+          control x platform in each release and manifest
         default: false
 
 concurrency:
@@ -79,8 +85,9 @@ jobs:
 
   manifests:
     # the only writer of manifest_<domain>.json: folds in the fragments
-    # the matrix jobs uploaded (publish.py). always(): a domain that
-    # failed on one platform still records the others' keys
+    # the matrix jobs uploaded (publish.py), then deletes week-old assets
+    # the manifest does not list (branch runs' keys). always(): a domain
+    # that failed on one platform still records the others' keys
     name: merge manifests
     needs: domain
     if: always() && github.ref_name == 'main'
@@ -97,4 +104,8 @@ jobs:
       - run: |
           for domain in hru_1 drb_2yr ucb_2yr sagehen_5yr sagehen_gridded_5yr fgr_ag_2yr; do
             python -m prms_oracle.publish "$domain" --merge-manifest
+            python -m prms_oracle.publish "$domain" --prune-orphans
+            if [[ -n "${{ inputs.prune_keep }}" ]]; then
+              python -m prms_oracle.publish "$domain" --prune-superseded --keep "${{ inputs.prune_keep }}"
+            fi
           done
