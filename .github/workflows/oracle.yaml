@@ -59,7 +59,7 @@ jobs:
         run: |
           main_only=""
           if [[ "${GITHUB_REF_NAME}" == "main" ]]; then main_only="--update-manifest"; fi
-          for name in $(python -m prms_oracle.oracle_key --controls ${{ matrix.domain }}); do
+          for name in $(python -m prms_oracle.oracle_key --controls ${{ matrix.domain }} | tr -d '\r'); do
             echo "::group::${{ matrix.domain }} $name"
             if [[ "${{ inputs.force }}" != "true" ]] && python -m prms_oracle.publish ${{ matrix.domain }} "$name" --exists; then
               echo "outputs asset present; skipping"

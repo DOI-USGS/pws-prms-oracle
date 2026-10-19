@@ -14,6 +14,8 @@ import argparse
 import pathlib as pl
 import warnings
 
+import numpy as np
+
 from . import build, run
 from .cbh import cbh_to_netcdf
 from .convert import convert_csvs, convert_soltab
@@ -37,7 +39,12 @@ def control_path(domain: str, control: str) -> pl.Path:
 
 def convert_cbh(control: ControlFile) -> None:
     domain_dir = control.path.parent
-    nhm_ids = ParameterFile(control.parameter_file).coordinate("nhm_id")
+    params = ParameterFile(control.parameter_file)
+    nhm_ids = params.coordinate("nhm_id")
+    if nhm_ids is None:
+        # no NHM ids (gridded sagehen): pywatershed's cbh_utils writes
+        # 0-based indices under the name nhm_id; reproduce that
+        nhm_ids = np.arange(params.dimensions["nhru"])
     variables = VariableTable.for_control(control)
     for day_file, nc_file in zip(CBH_DAY_FILES, CBH_NC_FILES):
         cbh_to_netcdf(

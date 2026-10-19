@@ -16,13 +16,10 @@ def run_model(exe: pl.Path, control: ControlFile, log: bool = False) -> None:
     model's own "Normal completion" line, as in pywatershed's runner.
     """
     workspace = control.path.parent
-    if control.model_mode != "WRITE_CLIMATE":
-        # a CBH-writing run has no csv output directory to manage (its
-        # *OutBaseFileName entries point nowhere useful)
-        output_dir = control.output_dir
-        if output_dir.exists():
-            shutil.rmtree(output_dir)
-        output_dir.mkdir(parents=True)
+    output_dir = control.output_dir
+    if output_dir.exists():
+        shutil.rmtree(output_dir)
+    output_dir.mkdir(parents=True)
 
     is_gsflow = "gsflow" in exe.name.lower()
     normal_msg = (

@@ -58,7 +58,7 @@ mapOutON_OFF
 model_output_file
 1
 4
-..\output\sagehen.out
+./output/sagehen.out
 ####
 csvON_OFF
 1
@@ -68,7 +68,7 @@ csvON_OFF
 csv_output_file
 1
 4
-..\output\prms_summary.csv
+./output/prms_summary.csv
 ####
 temp_module
 1
@@ -108,7 +108,7 @@ statsON_OFF
 stat_var_file
 1
 4
-..\output\statvar.dat
+./output/statvar.dat
 ####
 nstatVars
 1
@@ -135,7 +135,7 @@ init_vars_from_file
 var_init_file
 1
 4
-..\output\prms.ic
+./output/prms.ic
 ####
 save_vars_to_file
 1
@@ -145,7 +145,7 @@ save_vars_to_file
 var_save_file
 1
 4
-..\output\prms.ic
+./output/prms.ic
 ####
 dispVar_names
 8
@@ -257,7 +257,7 @@ basin_gwflow
 basinOutBaseFileName
 1
 4
-../output/basin_out
+./output/basin_out
 ####
 nsegmentOutON_OFF
 1
@@ -289,7 +289,7 @@ seg_upstream_inflow
 nsegmentOutBaseFileName
 1
 4
-../output/nsegment_out_
+./output/
 ####
 nhruOutON_OFF
 1
@@ -323,7 +323,7 @@ hru_lateral_flow
 nhruOutBaseFileName
 1
 4
-../output/nhru_out_
+./output/
 ####
 dprst_flag
 1

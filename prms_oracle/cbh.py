@@ -58,10 +58,11 @@ def read_cbh(path: pl.Path) -> tuple[str, pd.DataFrame]:
         dtype={cc: "str" for cc in cols[:6]}
         | {cc: "float64" for cc in cols[6:]},
     )
-    data["date"] = pd.to_datetime(
+    dates = pd.to_datetime(
         data.Y + "-" + data.m.str.zfill(2) + "-" + data.d.str.zfill(2)
     )
-    data = data.drop(columns=["Y", "m", "d", "H", "M", "S"]).set_index("date")
+    data = data.drop(columns=["Y", "m", "d", "H", "M", "S"])
+    data.index = pd.Index(dates, name="date")
     return name, data
 
 
