@@ -104,11 +104,26 @@ def source_hash(exe_desc: str) -> str:
     return hash_tree(build.SRC_DIR / build.SOURCES[version], SOURCE_EXCLUDE)
 
 
+# package modules that cannot change an answer: release plumbing, the
+# comparison tool, the variable-table generator (its OUTPUT json is
+# hashed), the key code itself (a change that alters keys does so by
+# construction), the package docstring
+CONVERTER_EXCLUDE = (
+    "publish.py",
+    "compare.py",
+    "declvar_scan.py",
+    "oracle_key.py",
+    "__init__.py",
+)
+
+
 def converter_hash() -> str:
     digest = hashlib.sha256()
-    for path in sorted(PACKAGE_DIR.glob("*.py")) + sorted(
-        PACKAGE_DIR.glob("variables_*.json")
-    ):
+    for path in sorted(
+        pp
+        for pp in PACKAGE_DIR.glob("*.py")
+        if pp.name not in CONVERTER_EXCLUDE
+    ) + sorted(PACKAGE_DIR.glob("variables_*.json")):
         digest.update(path.name.encode())
         digest.update(path.read_bytes())
     digest.update((REPO_ROOT / "environment.yaml").read_bytes())
