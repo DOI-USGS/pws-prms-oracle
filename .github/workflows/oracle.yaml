@@ -54,13 +54,12 @@ jobs:
         run: .github/scripts/symlink_gfortran_mac.sh
 
       - name: Run every control of the domain
-        # controls sorted so *make_cbh_only* precedes the controls that
-        # read its CBH (generate.py enforces the dependency)
+        # run order from oracle_key.domain_controls: a make_cbh_only
+        # control precedes the controls that read its CBH
         run: |
           main_only=""
           if [[ "${GITHUB_REF_NAME}" == "main" ]]; then main_only="--update-manifest"; fi
-          for ctl in $(ls domains/${{ matrix.domain }}/*.control | sort -r); do
-            name=$(basename "$ctl" .control)
+          for name in $(python -m prms_oracle.oracle_key --controls ${{ matrix.domain }}); do
             echo "::group::${{ matrix.domain }} $name"
             if [[ "${{ inputs.force }}" != "true" ]] && python -m prms_oracle.publish ${{ matrix.domain }} "$name" --exists; then
               echo "outputs asset present; skipping"

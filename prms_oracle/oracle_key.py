@@ -140,13 +140,24 @@ def asset_names(domain: str, control_name: str) -> dict[str, str]:
     }
 
 
+def domain_controls(domain: str) -> list[str]:
+    """Control stems of a domain in RUN order: a CBH-generating
+    (make_cbh_only) control first, the rest alphabetical. The shell's
+    ``sort`` is locale-dependent (macOS ordered these differently), so
+    the order lives here."""
+    stems = sorted(pp.stem for pp in (DOMAINS_DIR / domain).glob("*.control"))
+    return sorted(
+        stems, key=lambda ss: (0 if "make_cbh_only" in ss else 1, ss)
+    )
+
+
 def all_simulations() -> list[tuple[str, str]]:
     sims = []
     for domain_dir in sorted(
         pp for pp in DOMAINS_DIR.iterdir() if pp.is_dir()
     ):
-        for control in sorted(domain_dir.glob("*.control")):
-            sims.append((domain_dir.name, control.stem))
+        for stem in domain_controls(domain_dir.name):
+            sims.append((domain_dir.name, stem))
     return sims
 
 
@@ -155,7 +166,15 @@ def main(argv=None):
     parser.add_argument("domain", nargs="?")
     parser.add_argument("control", nargs="?")
     parser.add_argument("--all", action="store_true")
+    parser.add_argument(
+        "--controls",
+        metavar="DOMAIN",
+        help="print the domain's controls in run order",
+    )
     args = parser.parse_args(argv)
+    if args.controls:
+        print("\n".join(domain_controls(args.controls)))
+        return
     if args.all:
         result = [asset_names(dd, cc) for dd, cc in all_simulations()]
     elif args.domain and args.control:

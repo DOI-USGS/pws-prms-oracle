@@ -22,6 +22,18 @@ import numpy as np
 _HERE = pl.Path(__file__).parent
 
 _NP_TYPES = {"double": np.float64, "real": np.float64, "integer": np.int32}
+# nhru_summary / nsegment_summary append these for non-daily nhruOut_freq
+SUMMARY_SUFFIXES = ("_meanmonthly", "_monthly", "_meanyearly", "_yearly")
+
+
+def base_name(name: str) -> str:
+    """``albedo_monthly`` -> ``albedo`` (the declared variable)."""
+    for suffix in SUMMARY_SUFFIXES:
+        if name.endswith(suffix):
+            return name[: -len(suffix)]
+    return name
+
+
 _NC_TYPES = {np.float64: "f8", np.int32: "i4"}
 
 
@@ -55,9 +67,10 @@ class VariableTable:
         return cls(table_version(control.executable_desc), control)
 
     def __contains__(self, name) -> bool:
-        return name in self.table
+        return base_name(name) in self.table
 
     def coord_name(self, name: str) -> str:
+        name = base_name(name)
         if name in self.table:
             dim = self.table[name]["dim"]
         elif name in self._control_seg:
@@ -72,6 +85,7 @@ class VariableTable:
         return "nhm_seg" if dim == "nsegment" else "nhm_id"
 
     def numpy_type(self, name: str, data: np.ndarray | None = None):
+        name = base_name(name)
         if name in self.table:
             return _NP_TYPES[self.table[name]["type"]]
         if data is None:
@@ -87,6 +101,7 @@ class VariableTable:
     def attrs(self, name: str) -> dict:
         """netCDF attributes: desc/units/dims from the declaration, type
         as written."""
+        name = base_name(name)
         if name not in self.table:
             return {}
         entry = self.table[name]
