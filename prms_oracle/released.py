@@ -143,14 +143,18 @@ def run_variant(
 
 def _table(stats: list[dict]) -> list[str]:
     lines = [
-        "| variable | differing / compared | max abs | ref there | max rel |",
-        "|---|---|---|---|---|",
+        (
+            "| variable | differing / compared | max abs | ref there "
+            "| max rel | rel > 0.1 % | rel > 1 % |"
+        ),
+        "|---|---|---|---|---|---|---|",
     ]
-    for ss in sorted(stats, key=lambda ss: -ss["max_rel"]):
+    for ss in sorted(stats, key=lambda ss: -ss["rel_gt_1e-2"]):
         lines.append(
             f"| {ss['name']} | {ss['differing']} / {ss['compared']} "
             f"| {ss['max_abs']:.3e} | {ss['ref_at_max']:.6g} "
-            f"| {ss['max_rel']:.3e} |"
+            f"| {ss['max_rel']:.3e} | {ss['rel_gt_1e-3']} "
+            f"| {ss['rel_gt_1e-2']} |"
         )
     return lines
 
@@ -172,7 +176,8 @@ def report(
             f"{RELEASES[version]} ``src/`` with the oracle's "
             f"{', '.join(overlaid)} overlaid. Each comparison: new "
             "against ref, over every element of every variable both runs "
-            "produced; max rel is over elements where ref is nonzero."
+            "produced; max rel and the two counts are over elements "
+            "where ref is nonzero. Rows sorted by the rel > 1 % count."
         ),
     ]
     for title, ref, new in COMPARISONS:

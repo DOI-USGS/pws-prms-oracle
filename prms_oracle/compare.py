@@ -91,7 +91,8 @@ def diff_stats(name: str, ref_path: pl.Path, new_path: pl.Path) -> dict:
     """Value statistics of ``new`` against ``ref`` for variable ``name``
     (released.py): elements compared and differing, max absolute
     difference with the ref value there, max relative difference over
-    the elements where ref is nonzero. No tolerance, no verdict."""
+    the elements where ref is nonzero and how many of those exceed 0.1 %
+    and 1 %. No tolerance, no verdict."""
     with nc4.Dataset(ref_path) as ref, nc4.Dataset(new_path) as new:
         aa = np.asarray(ref.variables[name][:], dtype=np.float64)
         bb = np.asarray(new.variables[name][:], dtype=np.float64)
@@ -108,6 +109,9 @@ def diff_stats(name: str, ref_path: pl.Path, new_path: pl.Path) -> dict:
         "max_abs": float(diff.max()) if diff.size else 0.0,
         "ref_at_max": float(aa[at]) if diff.size else 0.0,
         "max_rel": float(rel.max()) if rel.size else 0.0,
+        # how widespread: elements (ref nonzero) beyond 0.1 % and 1 %
+        "rel_gt_1e-3": int((rel > 1e-3).sum()),
+        "rel_gt_1e-2": int((rel > 1e-2).sum()),
     }
 
 
