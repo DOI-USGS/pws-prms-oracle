@@ -143,3 +143,12 @@ class ParameterFile:
     def coordinate(self, name: str) -> np.ndarray | None:
         """``nhm_id`` / ``nhm_seg`` when present, else None."""
         return self.parameters.get(name)
+
+    def hru_ids(self) -> np.ndarray:
+        """``nhm_id`` when present, else 1..nhru: PRMS csv headers and
+        pywatershed (prms_parameters.py fills a missing nhm_id with
+        ``np.arange(1, nhru + 1)``) both count HRUs from 1."""
+        ids = self.coordinate("nhm_id")
+        if ids is None:
+            ids = np.arange(1, self.dimensions["nhru"] + 1)
+        return ids

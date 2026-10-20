@@ -3,7 +3,7 @@ soltab_horad_potsw, soltab_sunhrs).
 
 Verbatim from pywatershed ``utils/prms5util.py``. The repo's PRMS 5.2.1
 writes ``soltab_debug`` (one file, all three tables) when ``print_debug``
-is 5; PRMS 5.2.1.1 writes ``soltab_debug_5.2.1.1``; GSFLOW 2.4.1 writes
+is 5; PRMS 5.2.1.1 writes ``soltab_debug_5.2.1.1``; GSFLOW 2.4.0 writes
 three csv files (``soltab_sunhrs.csv`` etc.).
 """
 
@@ -97,14 +97,12 @@ def load_soltab_csvs(domain_dir: pl.Path) -> dict[str, np.ndarray]:
 def soltab_to_netcdf(
     tables: dict[str, np.ndarray],
     output_dir: pl.Path,
-    nhm_ids: np.ndarray | None,
+    nhm_ids: np.ndarray,
     variables: VariableTable,
     zlib: bool = True,
     complevel: int = 4,
 ) -> None:
     ndoy, nhru = tables["soltab_potsw"].shape
-    coord_name = "nhm_id" if nhm_ids is not None else "hru_id"
-    coord_vals = nhm_ids if nhm_ids is not None else np.arange(nhru)
     for vv in VARIABLES:
         out_file = output_dir / f"{vv}.nc"
         ds = nc4.Dataset(out_file, "w", clobber=True)
@@ -113,13 +111,13 @@ def soltab_to_netcdf(
         doy = ds.createVariable("doy", "i4", ("doy",))
         doy.units = "Day of year"
         doy[:] = np.arange(ndoy) + 1
-        ds.createDimension(coord_name, nhru)
-        coord = ds.createVariable(coord_name, "i4", (coord_name,))
-        coord[:] = coord_vals
+        ds.createDimension("nhm_id", nhru)
+        coord = ds.createVariable("nhm_id", "i4", ("nhm_id",))
+        coord[:] = nhm_ids
         var = ds.createVariable(
             vv,
             "f8",
-            ("doy", coord_name),
+            ("doy", "nhm_id"),
             fill_value=nc4.default_fillvals["f8"],
             zlib=zlib,
             complevel=complevel,

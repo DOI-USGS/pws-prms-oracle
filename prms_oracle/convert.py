@@ -79,7 +79,7 @@ def convert_soltab(control: ControlFile, output_dir: pl.Path | None = None):
         tables = load_soltab_csvs(domain_dir)
     else:
         raise FileNotFoundError(f"no soltab output found in {domain_dir}")
-    nhm_ids = ParameterFile(control.parameter_file).coordinate("nhm_id")
+    nhm_ids = ParameterFile(control.parameter_file).hru_ids()
     soltab_to_netcdf(
         tables, output_dir, nhm_ids, VariableTable.for_control(control)
     )
