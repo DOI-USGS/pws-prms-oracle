@@ -27,7 +27,7 @@ after download (cheap xarray arithmetic; revisit only if it proves slow).
 
 ## Repo contents (DECIDED)
 
-- `prms_src/` -- the PRMS sources (5.2.1, 5.2.1.1, 5.3.0), moved from
+- `prms_src/` -- the PRMS sources (5.2.1, 5.2.1.1), moved from
   pywatershed. They are modified from the originals for oracle purposes,
   so the oracle is their proper home.
 - `bin/` -- the checked-in GSFLOW 2.4.0 binaries (no GSFLOW source

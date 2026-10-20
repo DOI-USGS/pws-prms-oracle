@@ -66,8 +66,7 @@ redistributed here and is not original to this repository.
 
 | Content | Origin | Terms |
 |---|---|---|
-| `prms_src/prms5.2.1/`, `prms_src/prms5.2.1.1/`, `prms_src/prms5.3.0/` | USGS Precipitation-Runoff Modeling System (PRMS) source, the USGS release downloads `prms_5.2.1_linux.zip` and `prms_5.2.1.1_linux.zip` (source in `src/`), with the local changes listed in `prms_src/README.md` | USGS work, public domain |
-| `prms_src/prms5.3.0/PRMS_tables_5.2.1.pdf` | USGS PRMS documentation | USGS work, public domain |
+| `prms_src/prms5.2.1/`, `prms_src/prms5.2.1.1/` | USGS Precipitation-Runoff Modeling System (PRMS) source, the USGS release downloads `prms_5.2.1_linux.zip` and `prms_5.2.1.1_linux.zip` (source in `src/`), with the local changes listed in `prms_src/README.md` | USGS work, public domain |
 | `bin/gsflow_2.4.0_*` | USGS GSFLOW 2.4.0 with unreleased USGS modifications, binaries only; source commit, build and availability recorded in `bin/README.md` | USGS work, public domain |
 | `domains/*/myparam*.param`, `domains/*/parameters_*.nc` | USGS National Hydrologic Model parameter database (paramdb revision cited in each `.param` header) | USGS work, public domain |
 | `domains/drb_2yr/drb_2yr_gage_poi_obs.nc` | USGS National Water Information System streamflow observations | USGS data, public domain |

@@ -21,9 +21,14 @@ SRC_DIR = REPO_ROOT / "prms_src"
 SOURCES = {
     "5.2.1": "prms5.2.1",
     "5.2.1.1": "prms5.2.1.1",
-    "5.3.0": "prms5.3.0",
 }
-DEFAULT_SOURCE = "5.2.1"
+#: a control file's executable_desc (lowercased) -> PRMS source version;
+#: None is GSFLOW. The control file is the one record of what ran.
+MODELS = {
+    "prms 5.2.1": "5.2.1",
+    "prms 5.2.1.1": "5.2.1.1",
+    "gsflow 2.4.0": None,
+}
 
 GSFLOW_BINARIES = {
     "linux": "gsflow_2.4.0_gfortran_linux_dbl_prec",
@@ -47,28 +52,31 @@ def platform_tag() -> str:
 
 def source_for(exe_desc: str) -> str | None:
     """PRMS source version for a control file's ``executable_desc``;
-    None for GSFLOW."""
-    exe_desc = exe_desc.lower()
-    if "gsflow" in exe_desc:
-        return None
-    if "5.3" in exe_desc:
-        return "5.3.0"
-    if "5.2.1.1" in exe_desc:
-        return "5.2.1.1"
-    return DEFAULT_SOURCE
+    None for GSFLOW. Exact match, no default."""
+    if exe_desc.lower() not in MODELS:
+        raise ValueError(
+            f"executable_desc {exe_desc!r}: expected one of {list(MODELS)}"
+        )
+    return MODELS[exe_desc.lower()]
 
 
 def exe_path(exe_desc: str) -> pl.Path:
+    return _exe_path(source_for(exe_desc))
+
+
+def _exe_path(version: str | None) -> pl.Path:
+    """bin/ path of the PRMS build for ``version``, or of the GSFLOW
+    binary for None."""
     tag = platform_tag()
-    if source_for(exe_desc) is None:
+    if version is None:
         return BIN_DIR / GSFLOW_BINARIES[tag.split("-")[0]]
     suffix = ".exe" if tag.startswith("windows") else ""
-    return BIN_DIR / f"prms_{source_for(exe_desc)}_{tag}_dbl_prec{suffix}"
+    return BIN_DIR / f"prms_{version}_{tag}_dbl_prec{suffix}"
 
 
 def compile_prms(version: str, force: bool = False) -> pl.Path:
     """Compile ``prms_src/<version>`` and install it under bin/."""
-    binary = exe_path(version)
+    binary = _exe_path(version)
     if binary.exists() and not force:
         return binary
     src = SRC_DIR / SOURCES[version]

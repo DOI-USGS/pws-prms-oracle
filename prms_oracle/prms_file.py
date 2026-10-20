@@ -59,7 +59,7 @@ class ControlFile:
 
     @property
     def executable_desc(self) -> str:
-        return str(self._scalar("executable_desc", "prms")).lower()
+        return str(self._scalar("executable_desc", "")).lower()
 
     @property
     def parameter_file(self) -> pl.Path:

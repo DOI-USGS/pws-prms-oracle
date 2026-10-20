@@ -19,6 +19,8 @@ import pathlib as pl
 
 import numpy as np
 
+from . import build
+
 _HERE = pl.Path(__file__).parent
 
 _NP_TYPES = {"double": np.float64, "real": np.float64, "integer": np.int32}
@@ -38,14 +40,10 @@ _NC_TYPES = {np.float64: "f8", np.int32: "i4"}
 
 
 def table_version(exe_desc: str) -> str:
-    """Which variable table serves a control file's ``executable_desc``."""
-    exe_desc = exe_desc.lower()
-    if "5.3" in exe_desc:
-        return "5.3.0"
-    if "5.2.1.1" in exe_desc:
-        return "5.2.1.1"
-    # plain PRMS, "PRMS 4", "PRMS 5.2.1", and GSFLOW (embeds PRMS modules)
-    return "5.2.1"
+    """Which variable table serves a control file's ``executable_desc``:
+    the PRMS version that runs; for GSFLOW (embeds the PRMS 5.2.1
+    modules; its source is not in this repo) the 5.2.1 table."""
+    return build.source_for(exe_desc) or "5.2.1"
 
 
 class VariableTable:

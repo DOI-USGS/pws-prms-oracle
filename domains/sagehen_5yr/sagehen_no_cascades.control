@@ -5,6 +5,11 @@ model_mode
 4
 PRMS5
 ####
+executable_desc
+1
+4
+PRMS 5.2.1
+####
 initial_deltat
 1
 2
