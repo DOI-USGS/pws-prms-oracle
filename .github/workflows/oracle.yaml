@@ -5,6 +5,11 @@ name: oracle
 # content-addressed, so this is idempotent); only main updates the
 # manifests consumers may pin. A domain x control whose outputs asset
 # already exists is skipped unless force is set. See PLAN.md.
+#
+# Actions are pinned to commits (the tag in the comment); a tag can be
+# moved, a commit cannot. Maintenance item: at each oracle release, look
+# up the current tag's commit (gh api repos/<owner>/<action>/git/ref/tags/<tag>)
+# and bump the three lines together (README "Maintenance").
 
 on:
   push:
@@ -45,9 +50,9 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GITHUB_REPOSITORY: ${{ github.repository }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
 
-      - uses: mamba-org/setup-micromamba@v3
+      - uses: mamba-org/setup-micromamba@f457c30a868e4760d3a6fcea5f25dc655b8edf39  # v3.2.1
         with:
           # the resolved environment, not environment.yaml: its bytes are
           # in the outputs key (oracle_key.lock_file)
@@ -102,8 +107,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GITHUB_REPOSITORY: ${{ github.repository }}
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
         with:
           python-version: "3.13"
       - run: pip install -e .

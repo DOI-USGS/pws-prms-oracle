@@ -64,6 +64,19 @@ Each domain has one release (tag = domain name) holding `inputs_*` and
 `outputs_*` assets and `manifest_<domain>.json`, the list of keys produced
 from the main branch. A consumer pins keys from that manifest.
 
+## Maintenance
+
+At each release, bump the commit pins of the three GitHub Actions in
+`.github/workflows/oracle.yaml` (`uses: <action>@<commit>  # <tag>`):
+
+    gh api repos/actions/checkout/git/ref/tags/v6 --jq .object.sha
+    gh api repos/mamba-org/setup-micromamba/git/ref/tags/v3 --jq .object.sha
+    gh api repos/actions/setup-python/git/ref/tags/v5 --jq .object.sha
+
+Pinning to commits rather than tags means a moved tag cannot change what
+runs in the workflow that publishes the assets. After editing
+`environment.yaml`, re-solve the three lock files (recipe in its header).
+
 ## Citation
 
 Not yet released; a recommended citation and DOI will be added at release.
