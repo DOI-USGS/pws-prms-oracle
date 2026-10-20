@@ -1,5 +1,7 @@
 # compiled PRMS (built on demand); GSFLOW binaries are tracked
 bin/prms_*
+# PRMS as USGS releases it, fetched by released.py
+prms_src/released/
 # PRMS build products
 prms_src/*/bin/
 prms_src/*/builddir/

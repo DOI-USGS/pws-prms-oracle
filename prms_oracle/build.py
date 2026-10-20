@@ -105,11 +105,20 @@ def _exe_path(version: str | None) -> pl.Path:
 
 
 def compile_prms(version: str, force: bool = False) -> pl.Path:
-    """Compile ``prms_src/<version>`` and install it under bin/."""
+    """Compile ``prms_src/<version>`` (double precision) and install it
+    under bin/."""
     binary = _exe_path(version)
     if binary.exists() and not force:
         return binary
-    src = SRC_DIR / SOURCES[version]
+    print(f"compiling PRMS {version}", flush=True)
+    compile_tree(SRC_DIR / SOURCES[version], binary, dbl=True)
+    return binary
+
+
+def compile_tree(src: pl.Path, binary: pl.Path, dbl: bool = True) -> pl.Path:
+    """``make`` in ``src`` and copy the result to ``binary``. ``dbl``
+    selects makelist_double_precision (every real promoted to double);
+    False builds single precision as USGS ships PRMS (released.py)."""
     env = os.environ.copy()
     # prefer the active environment's toolchain (conda-forge gfortran)
     env_bin = pl.Path(sys.prefix) / "bin"
@@ -122,12 +131,13 @@ def compile_prms(version: str, force: bool = False) -> pl.Path:
     ]
     if missing:
         raise FileNotFoundError(f"cannot compile PRMS: {missing} not on PATH")
-    print(f"compiling PRMS {version} in {src}", flush=True)
+    print(f"make {'DBL_PREC=true ' if dbl else ''}in {src}", flush=True)
     subprocess.run(
         ["make", "clean", "MAKE=make"], cwd=src, env=env, check=True
     )
+    flags = ["DBL_PREC=true"] if dbl else []
     subprocess.run(
-        ["make", "DBL_PREC=true", "FC=gfortran", "CC=gcc", "MAKE=make"],
+        ["make", *flags, "FC=gfortran", "CC=gcc", "MAKE=make"],
         cwd=src,
         env=env,
         check=True,
@@ -136,7 +146,7 @@ def compile_prms(version: str, force: bool = False) -> pl.Path:
     built = src / "bin" / f"prms{suffix}"
     if not built.exists():
         raise RuntimeError(f"make succeeded but {built} is missing")
-    BIN_DIR.mkdir(exist_ok=True)
+    binary.parent.mkdir(exist_ok=True)
     shutil.copy(built, binary)
     return binary
 
