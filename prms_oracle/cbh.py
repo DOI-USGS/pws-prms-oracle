@@ -28,6 +28,10 @@ CBH_VARIABLES = {
     "tmax": "tmax",
     "tmin": "tmin",
 }
+# WRITE_CLIMATE labels a file with a name that is not the variable it
+# writes (write_climate_hru.f90: 'precip' label, Hru_ppt values; 'transp'
+# label, Transp_on values): metadata must come from the variable written
+CBH_WRITTEN_VARIABLES = {"precip": "hru_ppt", "transp": "transp_on"}
 
 
 def read_cbh(path: pl.Path) -> tuple[str, pd.DataFrame]:
@@ -102,9 +106,8 @@ def cbh_to_netcdf(
         complevel=complevel,
         chunksizes=(30, 0),
     )
-    # the PRMS variable behind the file (tmaxf, precip -> hru_ppt has
-    # no 1:1 declaration) supplies desc/units when it is declared
-    for key, val in variables.attrs(name).items():
+    written = CBH_WRITTEN_VARIABLES.get(name, name)
+    for key, val in variables.attrs(written).items():
         var.setncattr(key, val)
     var[:, :] = data.values
     ds.close()
