@@ -45,6 +45,7 @@ def csv_to_netcdf(
     csv_path: pl.Path,
     nc_path: pl.Path,
     variables: VariableTable,
+    global_attrs: dict[str, str] | None = None,
     var_name: str | None = None,
     zlib: bool = True,
     complevel: int = 4,
@@ -62,6 +63,8 @@ def csv_to_netcdf(
 
     ds = nc4.Dataset(nc_path, "w", clobber=True)
     ds.setncattr("Description", "PRMS output data")
+    for key, val in (global_attrs or {}).items():
+        ds.setncattr(key, val)
     ds.createDimension("time", len(dates))
     ds.createDimension(coord_name, len(ids))
 

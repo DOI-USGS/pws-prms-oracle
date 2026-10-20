@@ -75,6 +75,7 @@ def cbh_to_netcdf(
     nc_path: pl.Path,
     nhm_ids: np.ndarray,
     variables: VariableTable,
+    global_attrs: dict[str, str] | None = None,
     complevel: int = 9,
 ) -> str:
     """Write one CBH file; returns the variable name written."""
@@ -86,6 +87,8 @@ def cbh_to_netcdf(
         )
     ds = nc4.Dataset(nc_path, "w", clobber=True)
     ds.setncattr("Description", "Climate by HRU")
+    for key, val in (global_attrs or {}).items():
+        ds.setncattr(key, val)
     ds.createDimension("time", None)
     ds.createDimension("nhm_id", len(nhm_ids))
     time = ds.createVariable("time", "f4", ("time",))

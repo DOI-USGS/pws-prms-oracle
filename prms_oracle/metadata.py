@@ -46,6 +46,34 @@ def table_version(exe_desc: str) -> str:
     return build.source_for(exe_desc) or "5.2.1"
 
 
+def provenance_attrs(control) -> dict[str, str]:
+    """netCDF global attributes naming what produced the values. Every
+    value is read from content the outputs key hashes (the control
+    file, prms_src/, the platform's lock file, this package), so files
+    under one key carry one provenance."""
+    exe_desc = control.executable_desc
+    version = build.source_for(exe_desc)
+    if version is None:
+        source = f"bin/{build.exe_path(exe_desc).name}, see bin/README.md"
+        model_build = build.GSFLOW_BUILD
+    else:
+        source = (
+            f"prms_src/{build.SOURCES[version]}: USGS PRMS {version} with "
+            "the local changes listed in prms_src/README.md"
+        )
+        model_build = (
+            f"gfortran {build.gfortran_version()} (conda-forge), "
+            f"{build.PRMS_BUILD}"
+        )
+    return {
+        "model": exe_desc.upper(),
+        "model_source": source,
+        "model_build": model_build,
+        "platform": build.platform_tag(),
+        "converter": "prms_oracle (https://github.com/DOI-USGS/pws-prms-oracle)",
+    }
+
+
 class VariableTable:
     def __init__(self, version: str, control=None):
         path = _HERE / f"variables_{version}.json"

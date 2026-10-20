@@ -57,6 +57,11 @@ control whose outputs asset already exists is skipped.
    `python -m prms_oracle.compare domains/<domain>/output <unpacked>/<domain>/output`.
 
 Answers depend on the platform; compare against the asset for yours.
+Every netCDF in an answer set records what produced it in global
+attributes: `model` (the control file's `executable_desc`),
+`model_source`, `model_build` (PRMS is a double-precision build, `make
+DBL_PREC=true`, `-freal-4-real-8`, with the gfortran the platform's lock
+file pins), `platform` and `converter`.
 
 ## Consuming the answers
 

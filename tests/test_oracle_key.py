@@ -5,7 +5,7 @@ every creation order, with run products excluded."""
 import hashlib
 import pathlib as pl
 
-from prms_oracle import oracle_key
+from prms_oracle import build, oracle_key
 from prms_oracle.oracle_key import hash_tree
 
 FILES = {
@@ -70,10 +70,11 @@ def test_every_platform_has_a_resolved_environment():
     hashes it; all three must exist, be explicit lists, and pin the same
     gfortran, or the platforms' keys describe different toolchains."""
     gfortrans = set()
-    for name in oracle_key.LOCK_PLATFORM.values():
+    for name in build.LOCK_PLATFORM.values():
         lines = (oracle_key.REPO_ROOT / "envs" / f"conda-{name}.lock").read_text().splitlines()
         assert "@EXPLICIT" in lines
         (gfortran,) = [ll for ll in lines if f"/{name}/gfortran-" in ll]
         gfortrans.add(gfortran.rsplit("/", 1)[1].split("-")[1])
     assert len(gfortrans) == 1, gfortrans
-    assert oracle_key.lock_file().exists()
+    assert build.lock_file().exists()
+    assert build.gfortran_version() in gfortrans

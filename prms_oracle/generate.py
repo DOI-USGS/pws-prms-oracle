@@ -16,7 +16,7 @@ import pathlib as pl
 from . import build, publish, run
 from .cbh import cbh_to_netcdf
 from .convert import check_outputs, convert_csvs, convert_soltab
-from .metadata import VariableTable
+from .metadata import VariableTable, provenance_attrs
 from .prms_file import ControlFile, ParameterFile
 
 REPO_ROOT = pl.Path(__file__).parents[1]
@@ -41,7 +41,11 @@ def convert_cbh(control: ControlFile) -> None:
     variables = VariableTable.for_control(control)
     for day_file, nc_file in zip(CBH_DAY_FILES, CBH_NC_FILES):
         cbh_to_netcdf(
-            domain_dir / day_file, domain_dir / nc_file, nhm_ids, variables
+            domain_dir / day_file,
+            domain_dir / nc_file,
+            nhm_ids,
+            variables,
+            global_attrs=provenance_attrs(control),
         )
         print(f"wrote {domain_dir / nc_file}", flush=True)
     for name in CBH_DAY_UNUSED:

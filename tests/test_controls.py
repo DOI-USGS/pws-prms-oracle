@@ -26,6 +26,16 @@ def test_model_and_table_resolve(domain, stem):
 
 
 @pytest.mark.parametrize("domain,stem", SIMULATIONS)
+def test_provenance_attrs(domain, stem):
+    """Every netCDF names the model that ran it and its build."""
+    control = _control(domain, stem)
+    attrs = metadata.provenance_attrs(control)
+    assert attrs["model"] == control.executable_desc.upper()
+    assert "double precision" in attrs["model_build"]
+    assert attrs["platform"] == build.platform_tag()
+
+
+@pytest.mark.parametrize("domain,stem", SIMULATIONS)
 def test_expected_outputs(domain, stem):
     control = _control(domain, stem)
     if "make_cbh_only" in stem:

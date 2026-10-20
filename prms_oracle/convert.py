@@ -9,7 +9,7 @@ import pathlib as pl
 from concurrent.futures import ProcessPoolExecutor
 
 from .csv_to_nc import csv_to_netcdf
-from .metadata import VariableTable
+from .metadata import VariableTable, provenance_attrs
 from .prms_file import ControlFile, ParameterFile
 from .soltab import VARIABLES as SOLTAB_VARIABLES
 from .soltab import load_soltab_csvs, load_soltab_debug, soltab_to_netcdf
@@ -33,7 +33,13 @@ def _convert_one(args):
     csv_path, nc_path, var_name, version, control_path = args
     control = ControlFile(control_path)
     variables = VariableTable(version, control)
-    csv_to_netcdf(csv_path, nc_path, variables, var_name=var_name)
+    csv_to_netcdf(
+        csv_path,
+        nc_path,
+        variables,
+        global_attrs=provenance_attrs(control),
+        var_name=var_name,
+    )
     return nc_path
 
 
@@ -82,7 +88,11 @@ def convert_soltab(control: ControlFile, output_dir: pl.Path | None = None):
         raise FileNotFoundError(f"no soltab output found in {domain_dir}")
     nhm_ids = ParameterFile(control.parameter_file).hru_ids()
     soltab_to_netcdf(
-        tables, output_dir, nhm_ids, VariableTable.for_control(control)
+        tables,
+        output_dir,
+        nhm_ids,
+        VariableTable.for_control(control),
+        global_attrs=provenance_attrs(control),
     )
 
 

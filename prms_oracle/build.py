@@ -35,6 +35,21 @@ GSFLOW_BINARIES = {
     "macos": "gsflow_2.4.0_gfortran_mac_arm_dbl_prec",
     "windows": "gsflow_2.4.0_gfortran_windows_dbl_prec.exe",
 }
+#: how the checked-in GSFLOW binaries were built (bin/README.md)
+GSFLOW_BUILD = (
+    "gsflow_v2.4.0 branch rebase_output_precision_pws commit 7f61c53c, "
+    "gfortran 15 (conda-forge), double precision (-freal-4-real-8)"
+)
+#: the PRMS build: makelist_double_precision promotes every real
+PRMS_BUILD = "make DBL_PREC=true, double precision (-freal-4-real-8)"
+
+# conda-lock platform names, by platform_tag(); CI installs from these
+# files (oracle.yaml) and the outputs key hashes them
+LOCK_PLATFORM = {
+    "linux-x86_64": "linux-64",
+    "macos-arm64": "osx-arm64",
+    "windows-x86_64": "win-64",
+}
 
 
 def platform_tag() -> str:
@@ -48,6 +63,21 @@ def platform_tag() -> str:
         machine, machine
     )
     return f"{system}-{arch}"
+
+
+def lock_file() -> pl.Path:
+    """The resolved environment for this platform, solved from
+    environment.yaml by ``conda-lock`` (README "Environment")."""
+    return REPO_ROOT / "envs" / f"conda-{LOCK_PLATFORM[platform_tag()]}.lock"
+
+
+def gfortran_version() -> str:
+    """The gfortran the lock file pins (what CI compiles PRMS with)."""
+    name = LOCK_PLATFORM[platform_tag()]
+    for line in lock_file().read_text().splitlines():
+        if f"/{name}/gfortran-" in line:
+            return line.rsplit("/", 1)[1].split("-")[1]
+    raise ValueError(f"{lock_file()}: no gfortran package")
 
 
 def source_for(exe_desc: str) -> str | None:

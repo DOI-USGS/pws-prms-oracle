@@ -103,6 +103,7 @@ def soltab_to_netcdf(
     output_dir: pl.Path,
     nhm_ids: np.ndarray,
     variables: VariableTable,
+    global_attrs: dict[str, str] | None = None,
     zlib: bool = True,
     complevel: int = 4,
 ) -> None:
@@ -111,6 +112,8 @@ def soltab_to_netcdf(
         out_file = output_dir / f"{vv}.nc"
         ds = nc4.Dataset(out_file, "w", clobber=True)
         ds.setncattr("Description", "PRMS soltab data")
+        for key, val in (global_attrs or {}).items():
+            ds.setncattr(key, val)
         ds.createDimension("doy", ndoy)
         doy = ds.createVariable("doy", "i4", ("doy",))
         doy.units = "Day of year"
