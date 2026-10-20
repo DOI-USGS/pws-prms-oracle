@@ -38,10 +38,10 @@ after download (cheap xarray arithmetic; revisit only if it proves slow).
   fgr_ag_2yr; 16 domain x control combinations (`sagehen_5yr/sagehen.control`,
   full cascades with monthly output, was dropped Oct 19, 2026: pywatershed's
   CI never ran it and nothing consumes its answers).
-- `convert/` -- the pywatershed-free run + convert scripts (from
-  `test_data/generate/`: run_prms_domains, convert_prms_output_to_nc,
-  prms_convert_to_netcdf, cbh_to_nc; NOT prms_diagnostic_variables).
-- `oracle_key.py` -- computes the content key (below), runnable locally.
+- `prms_oracle/` -- the pywatershed-free build + run + convert + publish
+  package (replaces pywatershed's `test_data/generate/` scripts; NOT
+  prms_diagnostic_variables). `prms_oracle/oracle_key.py` computes the
+  content key (below), runnable locally.
 - `environment.yaml` -- the build/run env with a PINNED gfortran.
 
 `pywatershed/pywatershed/data/` (package data) is untouched. Audit

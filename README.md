@@ -1,0 +1,76 @@
+# pws-prms-oracle
+
+## Purpose
+
+Builds PRMS, runs the pywatershed test domains, converts the model output
+to netCDF, and publishes the result as content-keyed GitHub release assets.
+Those assets are the reference answers that
+[pywatershed](https://github.com/DOI-USGS/pywatershed) and pws_phoenix test
+against, so neither has to compile and run PRMS in its own CI. The oracle
+has no dependency on pywatershed; an answer set is a function of the model
+source, the compiler, the platform and the domain inputs, and its key
+records all four.
+
+Design record: [PLAN.md](PLAN.md). Model provenance:
+[prms_src/README.md](prms_src/README.md), [bin/README.md](bin/README.md).
+Domain inputs: [domains/README.md](domains/README.md).
+
+## Installation
+
+    conda env create -f environment.yaml
+    conda activate prms_oracle
+    pip install -e . --no-deps
+
+`environment.yaml` pins the compilers; they are part of the answer key, so
+use it rather than a system gfortran. On macOS the checked-in GSFLOW
+binaries also need the environment's gfortran runtime on the default
+library path: `.github/scripts/symlink_gfortran_mac.sh` (uses sudo).
+
+## Usage
+
+One domain x control at a time; all commands run from the repository root.
+
+    python -m prms_oracle.oracle_key drb_2yr nhm          # the asset names and keys
+    python -m prms_oracle.publish drb_2yr nhm --exists    # exit 0 if already published
+    python -m prms_oracle.generate drb_2yr nhm            # build, run, convert
+    python -m prms_oracle.publish drb_2yr nhm             # pack and upload (needs gh)
+
+`generate` compiles `prms_src/<version>/` into `bin/` on first use, runs the
+model in `domains/drb_2yr/`, and writes `domains/drb_2yr/output/*.nc`.
+`python -m prms_oracle.oracle_key --all` lists every domain x control.
+`python -m prms_oracle.compare <new_dir> <ref_dir>` compares two output
+directories variable by variable.
+
+The GitHub Actions workflow (`.github/workflows/oracle.yaml`) runs the same
+four steps for every domain x control on Linux, macOS and Windows; a
+control whose outputs asset already exists is skipped.
+
+### Reproducing a published answer set
+
+1. Check out the commit that produced it (the key depends on the tree).
+2. `python -m prms_oracle.oracle_key <domain> <control>` — the `okey` must
+   match the asset name `outputs_<domain>_<control>_<platform>_<okey>.tar.gz`.
+3. `python -m prms_oracle.generate <domain> <control>`.
+4. Download the asset and compare:
+   `python -m prms_oracle.compare domains/<domain>/output <unpacked>/<domain>/output`.
+
+Answers depend on the platform; compare against the asset for yours.
+
+## Consuming the answers
+
+Each domain has one release (tag = domain name) holding `inputs_*` and
+`outputs_*` assets and `manifest_<domain>.json`, the list of keys produced
+from the main branch. A consumer pins keys from that manifest.
+
+## Citation
+
+Not yet released; a recommended citation and DOI will be added at release.
+
+## Contact
+
+James L. McCreight, jmccreight@usgs.gov. Report problems in this
+repository's issue tracker.
+
+## Disclaimer and license
+
+[DISCLAIMER.md](DISCLAIMER.md) · [LICENSE.md](LICENSE.md)

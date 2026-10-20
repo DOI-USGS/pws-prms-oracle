@@ -15,10 +15,17 @@ from `prms_src/`). All other binaries in this directory are gitignored.
 
 ## Provenance
 
-All three GSFLOW 2.4.0 binaries were built from the same source commit
-by the same CI run — gfortran (conda-forge `>=15.2.0,<16`), double
-precision (`-freal-4-real-8`), gfortran runtime statically linked on
-macOS and Linux:
+The binaries are USGS GSFLOW 2.4.0 with unreleased modifications by its
+USGS maintainer (E. Morway), carried on branch
+`rebase_output_precision_pws`; the changes are expected to appear in the
+next GSFLOW release. The source is not public yet: the repositories below
+are a USGS-internal project and its mirror. Until GSFLOW releases, these
+binaries are the reference and the source is available on request.
+
+All three binaries were built from the same source commit by the same CI
+run — gfortran (conda-forge `>=15.2.0,<16`), double precision
+(`-freal-4-real-8`), gfortran runtime statically linked on macOS and
+Linux:
 
 - Repository: <https://github.com/jmccreight/gsflow_v2.4.0>
   (mirror of `code.usgs.gov/emorway/gsflow_v2.4.0`),

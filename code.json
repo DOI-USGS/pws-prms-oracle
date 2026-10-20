@@ -1,0 +1,42 @@
+[
+    {
+        "name": "pws-prms-oracle",
+        "organization": "U.S. Geological Survey",
+        "description": "Builds PRMS, runs the pywatershed test domains, converts the output to netCDF and publishes the result as content-keyed reference answers.",
+        "version": "develop",
+        "status": "Development",
+        "permissions": {
+            "usageType": "openSource",
+            "licenses": [
+                {
+                    "name": "CC0-1.0 OR MIT",
+                    "URL": "https://github.com/DOI-USGS/pws-prms-oracle/blob/develop/LICENSE.md"
+                }
+            ]
+        },
+        "homepageURL": "https://github.com/DOI-USGS/pws-prms-oracle",
+        "repositoryURL": "https://github.com/DOI-USGS/pws-prms-oracle.git",
+        "downloadURL": "https://github.com/DOI-USGS/pws-prms-oracle/archive/refs/heads/develop.zip",
+        "disclaimerURL": "https://github.com/DOI-USGS/pws-prms-oracle/blob/develop/DISCLAIMER.md",
+        "vcs": "git",
+        "laborHours": -1,
+        "tags": [
+            "prms",
+            "pywatershed",
+            "hydrologic model",
+            "reference answers"
+        ],
+        "languages": [
+            "Python",
+            "Fortran",
+            "C"
+        ],
+        "contact": {
+            "name": "James L. McCreight",
+            "email": "jmccreight@usgs.gov"
+        },
+        "date": {
+            "metadataLastUpdated": "2026-10-19"
+        }
+    }
+]
