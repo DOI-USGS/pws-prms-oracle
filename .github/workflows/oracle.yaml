@@ -61,6 +61,9 @@ jobs:
       - name: Install prms_oracle
         run: pip install -e . --no-deps
 
+      - name: Unit tests (key invariants, every control resolves; no model runs)
+        run: pytest -q
+
       - name: Link gfortran runtime for the GSFLOW binaries (macOS)
         if: runner.os == 'macOS'
         run: .github/scripts/symlink_gfortran_mac.sh
