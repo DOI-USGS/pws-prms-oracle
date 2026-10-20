@@ -79,7 +79,11 @@ def load_soltab_debug(file_path: pl.Path) -> dict[str, np.ndarray]:
     result = {vv: np.zeros((366, n_hru)) for vv in VARIABLES}
     for hh, per_hru in enumerate(data_list):
         for vv in VARIABLES:
-            assert len(per_hru[vv]) == 366
+            if len(per_hru[vv]) != 366:
+                raise ValueError(
+                    f"{file_path}: HRU {hh + 1} {vv} has {len(per_hru[vv])} "
+                    "values, expected 366"
+                )
             result[vv][:, hh] = np.array(per_hru[vv])
     return result
 

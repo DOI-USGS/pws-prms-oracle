@@ -19,6 +19,12 @@ COMPARED_ATTRS = ("units", "dims", "type", "_FillValue")
 HRU_DIMS = {"ngw": "nhru", "nssr": "nhru"}
 
 
+def _check(condition: bool, *info) -> None:
+    """``assert`` that is not stripped by ``python -O``."""
+    if not condition:
+        raise AssertionError(info if len(info) > 1 else info[0])
+
+
 def compare_variable(name: str, ref: nc4.Dataset, new: nc4.Dataset) -> None:
     """Raise AssertionError on the first difference between the two
     files holding variable ``name`` (``ref`` = pywatershed's)."""
@@ -28,9 +34,9 @@ def compare_variable(name: str, ref: nc4.Dataset, new: nc4.Dataset) -> None:
         # pywatershed's CsvFile fell back to nhm_id for variables its
         # yaml lacked (seg_daylight, seg_tave_sroff, ...); the PRMS
         # declaration says nsegment
-        assert "dims" not in rv.ncattrs(), (name, "coordinate")
-        assert (ref_coord, new_coord) == ("nhm_id", "nhm_seg"), name
-    assert rv.dimensions[0] == nv.dimensions[0], name
+        _check("dims" not in rv.ncattrs(), name, "coordinate")
+        _check((ref_coord, new_coord) == ("nhm_id", "nhm_seg"), name)
+    _check(rv.dimensions[0] == nv.dimensions[0], name)
     np.testing.assert_array_equal(
         ref.variables[ref_coord][:], new.variables[new_coord][:], name
     )
@@ -43,16 +49,16 @@ def compare_variable(name: str, ref: nc4.Dataset, new: nc4.Dataset) -> None:
     if rv.dtype != nv.dtype:
         # float32 in pywatershed only where its yaml lacked the
         # variable; the declaration says double
-        assert (rv.dtype, nv.dtype) == (np.float32, np.float64), name
-        assert "dims" not in rv.ncattrs(), name
+        _check((rv.dtype, nv.dtype) == (np.float32, np.float64), name)
+        _check("dims" not in rv.ncattrs(), name)
     np.testing.assert_array_equal(
         rv[:].filled(), nv[:].filled().astype(rv.dtype), name
     )
-    assert rv.chunking() == nv.chunking(), (name, "chunking")
+    _check(rv.chunking() == nv.chunking(), name, "chunking")
     for att in COMPARED_ATTRS:
         if att not in rv.ncattrs():
             continue
-        assert att in nv.ncattrs(), (name, att, "missing")
+        _check(att in nv.ncattrs(), name, att, "missing")
         ref_att, new_att = rv.getncattr(att), nv.getncattr(att)
         if att == "dims":
             if not isinstance(ref_att, str):
@@ -62,7 +68,7 @@ def compare_variable(name: str, ref: nc4.Dataset, new: nc4.Dataset) -> None:
             new_att = HRU_DIMS.get(new_att, new_att)
         if att == "_FillValue" and rv.dtype != nv.dtype:
             continue
-        assert ref_att == new_att, (name, att)
+        _check(ref_att == new_att, name, att)
 
 
 def compare_files(

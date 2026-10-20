@@ -1,13 +1,21 @@
 [build-system]
-requires = ["setuptools>=64"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "prms_oracle"
-version = "0.0.1"
-description = "Build PRMS, run the test domains, publish netCDF answers"
+version = "1.0.0.dev0"
+description = "Build PRMS, run the pywatershed test domains, publish content-keyed netCDF reference answers"
+readme = "README.md"
+license = "CC0-1.0 OR MIT"
+license-files = ["LICENSE.md"]
+authors = [{ name = "James L. McCreight", email = "jmccreight@usgs.gov" }]
 requires-python = ">=3.11"
 dependencies = ["numpy", "netCDF4", "pandas"]
+
+[project.urls]
+Homepage = "https://github.com/DOI-USGS/pws-prms-oracle"
+Repository = "https://github.com/DOI-USGS/pws-prms-oracle.git"
 
 [tool.setuptools]
 packages = ["prms_oracle"]
