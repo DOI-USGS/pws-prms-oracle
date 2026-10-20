@@ -31,6 +31,7 @@ import subprocess
 import tarfile
 import tempfile
 
+from .convert import check_outputs
 from .oracle_key import (
     GENERATED_CBH,
     GENERATED_PATTERNS,
@@ -135,6 +136,7 @@ def pack_outputs(domain: str, control_name: str, dest: pl.Path) -> pl.Path:
                 tar.add(domain_dir / name, arcname=str(pl.Path(domain) / name))
         else:
             out = control.output_dir
+            check_outputs(control, out)
             for path in sorted(out.glob("*.nc")):
                 tar.add(
                     path, arcname=str(pl.Path(domain) / out.name / path.name)

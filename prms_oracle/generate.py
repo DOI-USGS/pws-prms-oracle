@@ -12,11 +12,10 @@ those files to exist.
 
 import argparse
 import pathlib as pl
-import warnings
 
 from . import build, publish, run
 from .cbh import cbh_to_netcdf
-from .convert import convert_csvs, convert_soltab
+from .convert import check_outputs, convert_csvs, convert_soltab
 from .metadata import VariableTable
 from .prms_file import ControlFile, ParameterFile
 
@@ -81,10 +80,11 @@ def generate(
 
     written = convert_csvs(control, workers=workers)
     print(f"converted {len(written)} csv files -> {control.output_dir}")
-    try:
+    if control.writes_soltab:
         convert_soltab(control)
-    except FileNotFoundError as err:
-        warnings.warn(str(err), stacklevel=2)
+    else:
+        print(f"{control.path.name}: print_debug is not 5, no solar tables")
+    check_outputs(control)
     if remove_csvs:
         for csv in control.output_dir.glob("*.csv"):
             csv.unlink()

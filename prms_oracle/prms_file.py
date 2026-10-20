@@ -80,13 +80,39 @@ class ControlFile:
             )
         return self.path.parent / dirs.pop()
 
+    def _out_vars(self, prefix: str) -> list[str]:
+        """``<prefix>OutVar_names`` when ``<prefix>OutON_OFF`` is on, else
+        nothing: the summary module writes no file otherwise."""
+        if int(self._scalar(f"{prefix}OutON_OFF", 0)) == 0:
+            return []
+        return [
+            str(vv) for vv in self.entries.get(f"{prefix}OutVar_names", [])
+        ]
+
     @property
     def nhru_out_vars(self) -> list[str]:
-        return [str(vv) for vv in self.entries.get("nhruOutVar_names", [])]
+        return self._out_vars("nhru")
 
     @property
     def nsegment_out_vars(self) -> list[str]:
-        return [str(vv) for vv in self.entries.get("nsegmentOutVar_names", [])]
+        return self._out_vars("nsegment")
+
+    @property
+    def daily_summaries(self) -> bool:
+        """nhru_summary / nsegment_summary write one ``<var>.csv`` per
+        variable only at daily frequency (1); the other frequencies add
+        ``_monthly`` / ``_yearly`` ... suffixes (nhru_summary.f90)."""
+        return all(
+            int(self._scalar(key, 1)) == 1
+            for key in ("nhruOut_freq", "nsegmentOut_freq")
+        )
+
+    @property
+    def writes_soltab(self) -> bool:
+        """PRMS writes its solar tables iff print_debug is DEBUG_SOLTAB
+        (soltab.f90 ``Print_debug==DEBUG_SOLTAB``, prms_constants.f90
+        ``DEBUG_SOLTAB = 5``)."""
+        return int(self._scalar("print_debug", 0)) == 5
 
     @property
     def model_mode(self) -> str:

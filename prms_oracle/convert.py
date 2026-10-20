@@ -11,6 +11,7 @@ from concurrent.futures import ProcessPoolExecutor
 from .csv_to_nc import csv_to_netcdf
 from .metadata import VariableTable
 from .prms_file import ControlFile, ParameterFile
+from .soltab import VARIABLES as SOLTAB_VARIABLES
 from .soltab import load_soltab_csvs, load_soltab_debug, soltab_to_netcdf
 
 # PRMS output names -> the names consumers use. seg_depth and seg_width
@@ -85,9 +86,46 @@ def convert_soltab(control: ControlFile, output_dir: pl.Path | None = None):
     )
 
 
-def convert_run(control_path: pl.Path, workers=None, soltab: bool = True):
+def expected_netcdfs(control: ControlFile) -> set[str]:
+    """The netCDF files a run of ``control`` must produce: one per
+    declared nhru/nsegment output variable (renamed and copied as above)
+    and, when print_debug is DEBUG_SOLTAB, the three solar tables. PRMS
+    stops on an undeclared variable name, so declared means written."""
+    if not control.daily_summaries:
+        raise NotImplementedError(
+            f"{control.path}: only daily summary output (nhruOut_freq and "
+            "nsegmentOut_freq 1) is supported"
+        )
+    names = set()
+    for var in control.nhru_out_vars + control.nsegment_out_vars:
+        names.add(RENAME_VARS.get(var, var))
+        if var in COPY_VARS:
+            names.add(COPY_VARS[var])
+    if control.writes_soltab:
+        names.update(SOLTAB_VARIABLES)
+    return {f"{name}.nc" for name in names}
+
+
+def check_outputs(control: ControlFile, output_dir: pl.Path | None = None):
+    """Raise unless every expected netCDF file is in the output directory
+    (a missing file would otherwise publish silently)."""
+    output_dir = output_dir or control.output_dir
+    missing = sorted(
+        name
+        for name in expected_netcdfs(control)
+        if not (output_dir / name).exists()
+    )
+    if missing:
+        raise FileNotFoundError(
+            f"{output_dir}: {len(missing)} expected netCDF files missing: "
+            + ", ".join(missing)
+        )
+
+
+def convert_run(control_path: pl.Path, workers=None):
     control = ControlFile(control_path)
     written = convert_csvs(control, workers=workers)
-    if soltab:
+    if control.writes_soltab:
         convert_soltab(control)
+    check_outputs(control)
     return written
