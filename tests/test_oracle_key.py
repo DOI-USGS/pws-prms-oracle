@@ -63,3 +63,17 @@ def test_hash_tree_sees_one_changed_byte(tmp_path):
     before = hash_tree(root)
     (root / "sub" / "y.data").write_bytes(b"1 2 4\n")
     assert hash_tree(root) != before
+
+
+def test_every_platform_has_a_resolved_environment():
+    """CI installs from envs/conda-<platform>.lock and the outputs key
+    hashes it; all three must exist, be explicit lists, and pin the same
+    gfortran, or the platforms' keys describe different toolchains."""
+    gfortrans = set()
+    for name in oracle_key.LOCK_PLATFORM.values():
+        lines = (oracle_key.REPO_ROOT / "envs" / f"conda-{name}.lock").read_text().splitlines()
+        assert "@EXPLICIT" in lines
+        (gfortran,) = [ll for ll in lines if f"/{name}/gfortran-" in ll]
+        gfortrans.add(gfortran.rsplit("/", 1)[1].split("-")[1])
+    assert len(gfortrans) == 1, gfortrans
+    assert oracle_key.lock_file().exists()

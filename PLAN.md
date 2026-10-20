@@ -42,7 +42,8 @@ after download (cheap xarray arithmetic; revisit only if it proves slow).
   package (replaces pywatershed's `test_data/generate/` scripts; NOT
   prms_diagnostic_variables). `prms_oracle/oracle_key.py` computes the
   content key (below), runnable locally.
-- `environment.yaml` -- the build/run env with a PINNED gfortran.
+- `environment.yaml` -- the build/run env specs; `envs/conda-<platform>.lock`
+  the resolved environments CI installs (conda-lock, one per platform).
 
 `pywatershed/pywatershed/data/` (package data) is untouched. Audit
 pywatershed for `test_data` uses that are neither inputs nor answers and
@@ -62,7 +63,7 @@ control x platform outputs:
         okey = sha256( ikey,
                        prms_src/<version for this control>/**,
                        convert/**,
-                       environment.yaml  (pinned conda-forge gfortran),
+                       envs/conda-<platform>.lock  (resolved environment),
                        platform tag,
                        control name )
 

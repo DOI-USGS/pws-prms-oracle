@@ -1,6 +1,10 @@
-# The oracle's build + run + convert environment. The compiler pins are
-# part of the artifact key: bumping them produces new keys, never
-# silently different answers.
+# The oracle's build + run + convert environment, as specs. What CI
+# installs and the artifact key hashes is the resolved form in
+# envs/conda-<platform>.lock; after editing this file re-solve all three:
+#   conda-lock lock -f environment.yaml -p linux-64 -p osx-arm64 -p win-64 \
+#     -k explicit --filename-template "envs/conda-{platform}.lock"
+# (conda-lock is a one-off install, not part of this environment).
+# Bumping the toolchain produces new keys, never silently different answers.
 name: prms_oracle
 channels:
   - conda-forge

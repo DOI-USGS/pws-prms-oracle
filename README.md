@@ -17,12 +17,14 @@ Domain inputs: [domains/README.md](domains/README.md).
 
 ## Installation
 
-    conda env create -f environment.yaml
+    conda create -n prms_oracle --file envs/conda-osx-arm64.lock   # or linux-64, win-64
     conda activate prms_oracle
     pip install -e . --no-deps
 
-`environment.yaml` pins the compilers; they are part of the answer key, so
-use it rather than a system gfortran. On macOS the checked-in GSFLOW
+`envs/conda-<platform>.lock` is the exact environment CI builds and runs
+in, solved from `environment.yaml` by `conda-lock` (recipe in that file);
+its bytes are part of the answer key, so create the environment from the
+lock rather than from `environment.yaml` or a system gfortran. On macOS the checked-in GSFLOW
 binaries also need the environment's gfortran runtime on the default
 library path: `.github/scripts/symlink_gfortran_mac.sh` (uses sudo).
 

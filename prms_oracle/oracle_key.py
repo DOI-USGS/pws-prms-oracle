@@ -4,7 +4,8 @@
         ikey = sha256( domains/<domain>/** minus generated files )
     outputs_<domain>_<control>_<platform>_<okey>.tar.gz
         okey = sha256( ikey, source hash for the control's executable,
-                       converter code + variable tables, environment.yaml,
+                       converter code + variable tables, the platform's
+                       resolved environment (envs/conda-<platform>.lock),
                        platform tag, control name,
                        [okey of the domain's make_cbh_only control] )
 
@@ -117,6 +118,21 @@ CONVERTER_EXCLUDE = (
 )
 
 
+# conda-lock platform names, by build.platform_tag(); CI installs from
+# these files (oracle.yaml), so the hash names the exact toolchain
+LOCK_PLATFORM = {
+    "linux-x86_64": "linux-64",
+    "macos-arm64": "osx-arm64",
+    "windows-x86_64": "win-64",
+}
+
+
+def lock_file() -> pl.Path:
+    """The resolved environment for this platform, solved from
+    environment.yaml by ``conda-lock`` (README "Environment")."""
+    return REPO_ROOT / "envs" / f"conda-{LOCK_PLATFORM[build.platform_tag()]}.lock"
+
+
 def converter_hash() -> str:
     digest = hashlib.sha256()
     for path in sorted(
@@ -126,7 +142,7 @@ def converter_hash() -> str:
     ) + sorted(PACKAGE_DIR.glob("variables_*.json")):
         digest.update(path.name.encode())
         digest.update(path.read_bytes())
-    digest.update((REPO_ROOT / "environment.yaml").read_bytes())
+    digest.update(lock_file().read_bytes())
     return digest.hexdigest()
 
 
