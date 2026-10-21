@@ -36,3 +36,12 @@ behaviour, so the answers match it, not the release):
 
 The full diffs against the release source are reproducible with
 `git diff` between the trees above and the release `src/` directories.
+
+## Compared with the release
+
+`released_comparison/` runs the released 5.2.1 source and this tree,
+each in single and double precision, on `hru_1` and `drb_2yr`, and
+separates what the double-precision build does to the answers (a lot:
+the snowpack-clearing day is a knife edge) from what the changes above
+do (an order less in streamflow, through the same edge). Read it before
+comparing the oracle's answers with a USGS-shipped executable.

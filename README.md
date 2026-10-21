@@ -63,6 +63,14 @@ attributes: `model` (the control file's `executable_desc`),
 DBL_PREC=true`, `-freal-4-real-8`, with the gfortran the platform's lock
 file pins), `platform` and `converter`.
 
+The precision matters: PRMS 5.2.1 compiled in single precision, as USGS
+ships it, and in double give answers that differ on an NHM basin by more
+than 1 % on 2 % of segment-days (several-fold on single days), and the
+difference starts on the day a snowpack clears. The comparison, with the
+oracle's code changes separated from the precision, is in
+`prms_src/released_comparison/`; `python -m prms_oracle.released`
+reproduces it.
+
 ## Consuming the answers
 
 Each domain has one release (tag = domain name) holding `inputs_*` and
