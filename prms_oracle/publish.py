@@ -18,8 +18,9 @@ per name), and a single job after the matrix merges the fragments into
 Pruning: ``--prune-orphans`` deletes inputs/outputs assets the manifest
 does not list (branch runs' keys) once they are a week old;
 ``--prune-superseded --keep N`` keeps the newest N outputs assets per
-control x platform and drops the rest from the release and the manifest
-(on demand only: a consumer commit may still pin an older key).
+control x platform and the newest N inputs assets, and drops the rest
+from the release and the manifest (on demand only: a consumer commit
+may still pin an older key).
 """
 
 import argparse
@@ -258,9 +259,11 @@ def prune_orphans(
 def prune_superseded(
     domain: str, keep: int = 2, dry_run: bool = False
 ) -> list[str]:
-    """Keep the newest ``keep`` outputs assets per control x platform;
-    delete the rest from the release and the manifest. Inputs assets
-    (~1 MB) are left alone."""
+    """Keep the newest ``keep`` outputs assets per control x platform and
+    the newest ``keep`` inputs assets (one per domain per rekey, ~20 MB
+    on drb_2yr); delete the rest from the release and the manifest. The
+    manifest otherwise accumulates every key main ever produced, so
+    prune_orphans would never see them."""
     dates = release_asset_dates(domain)
     with tempfile.TemporaryDirectory() as tmp:
         tmp = pl.Path(tmp)
@@ -268,6 +271,7 @@ def prune_superseded(
         if manifest is None:
             print(f"{domain}: no manifest, nothing pruned")
             return []
+        # group -> [(created, manifest key, asset)]; inputs are one group
         groups: dict[str, list[tuple[dt.datetime, str, str]]] = {}
         for key, asset in manifest["outputs"].items():
             control, platform, _okey = key.split("/")
@@ -275,16 +279,22 @@ def prune_superseded(
                 groups.setdefault(f"{control}/{platform}", []).append(
                     (dates[asset], key, asset)
                 )
+        for key, asset in manifest["inputs"].items():
+            if asset in dates:
+                groups.setdefault("inputs", []).append(
+                    (dates[asset], key, asset)
+                )
         doomed = []
-        kept = {}
-        for entries in groups.values():
+        kept: dict[str, dict[str, str]] = {"inputs": {}, "outputs": {}}
+        for group, entries in groups.items():
+            section = "inputs" if group == "inputs" else "outputs"
             entries.sort(reverse=True)
             for _created, key, asset in entries[:keep]:
-                kept[key] = asset
+                kept[section][key] = asset
             doomed += [asset for _created, _key, asset in entries[keep:]]
         _delete_assets(domain, sorted(doomed), dry_run)
         if not dry_run:
-            manifest["outputs"] = kept
+            manifest.update(kept)
             _upload_manifest(domain, manifest, tmp)
     return doomed
 
@@ -315,7 +325,8 @@ def main(argv=None):
     parser.add_argument(
         "--prune-superseded",
         action="store_true",
-        help="keep only the newest --keep outputs per control x platform",
+        help="keep only the newest --keep outputs per control x platform "
+        "and the newest --keep inputs",
     )
     parser.add_argument("--keep", type=int, default=2)
     parser.add_argument("--dry-run", action="store_true")
