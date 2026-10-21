@@ -111,7 +111,10 @@ class ControlFile:
     def writes_soltab(self) -> bool:
         """PRMS writes its solar tables iff print_debug is DEBUG_SOLTAB
         (soltab.f90 ``Print_debug==DEBUG_SOLTAB``, prms_constants.f90
-        ``DEBUG_SOLTAB = 5``)."""
+        ``DEBUG_SOLTAB = 5``). GSFLOW 2.4.0 (gsflow_v2.4.0 branch
+        rebase_output_precision_pws, soltab.f90) has the same test and
+        constant; it differs only in writing three csv files instead of
+        one ``soltab_debug``."""
         return int(self._scalar("print_debug", 0)) == 5
 
     @property

@@ -87,15 +87,19 @@ def compare_files(
     return None
 
 
-def diff_stats(
-    name: str, ref_path: pl.Path, new_path: pl.Path, atol: float = 0.0
-) -> dict:
+#: per-variable absolute floor on a difference, as a fraction of the
+#: variable's largest |ref| over the run: ~10 single-precision epsilons
+#: of its own scale, so values that are zero in both runs to within
+#: precision do not count as relative differences
+ATOL_SCALE = 1e-6
+
+
+def diff_stats(name: str, ref_path: pl.Path, new_path: pl.Path) -> dict:
     """Value statistics of ``new`` against ``ref`` for variable ``name``
     (released.py): elements compared and differing, max absolute
     difference with the ref value there, max relative difference over
     the elements where ref is nonzero and how many of those exceed 0.1 %
-    and 1 % while also exceeding ``atol`` absolute (the output format's
-    rounding, so a rounding flip of a tiny value does not count). No
+    and 1 % while also exceeding ``ATOL_SCALE * max|ref|`` absolute. No
     verdict."""
     with nc4.Dataset(ref_path) as ref, nc4.Dataset(new_path) as new:
         aa = np.asarray(ref.variables[name][:], dtype=np.float64)
@@ -106,7 +110,7 @@ def diff_stats(
     at = np.unravel_index(np.argmax(diff), diff.shape) if diff.size else ()
     nonzero = aa != 0
     rel = diff[nonzero] / np.abs(aa[nonzero])
-    beyond = diff[nonzero] > atol
+    beyond = diff[nonzero] > ATOL_SCALE * (np.abs(aa).max() if aa.size else 0)
     return {
         "name": name,
         "compared": int(diff.size),

@@ -7,10 +7,15 @@ Builds four PRMS variants -- {release source, oracle source} x {single,
 double precision} -- runs the control with each into
 ``output_probe_<variant>/``, converts, and tabulates per-variable
 differences (``compare.diff_stats``) for the four comparisons in
-COMPARISONS. The release source is the USGS zip's ``src/`` with only the
-oracle's build files overlaid (BUILD_FILES; no Fortran or C), so
-"release" means the released code compiled here with the lock's
-gfortran, not the shipped Linux binary.
+COMPARISONS. The release source is the USGS zip's ``src/`` with the
+oracle's build files overlaid (BUILD_FILES) and its two csv writers
+(OUTPUT_FILES, FORMAT lines only: the release's ``F0.x`` / ``ES10.3``
+round to 2-5 digits, the oracle's ``G0`` writes every digit), so both
+trees write full precision and the comparison is of the computed
+numbers, not of the output format. "Release" therefore means the
+released code compiled here with the lock's gfortran, not the shipped
+Linux binary. ``--report`` also writes ``overlay_<version>.patch``, the
+diff those two files add, next to the report.
 
 Not run in CI and not part of any key (oracle_key.CONVERTER_EXCLUDE).
 The control's own ``output/`` is removed by each run, as a normal run
@@ -18,6 +23,8 @@ removes it.
 """
 
 import argparse
+import difflib
+import hashlib
 import pathlib as pl
 import re
 import shutil
@@ -29,16 +36,25 @@ import netCDF4 as nc4
 import numpy as np
 
 from . import build, run
-from .compare import diff_stats
+from .compare import ATOL_SCALE, diff_stats
 from .convert import convert_csvs
 from .declvar_scan import _join_continuations
 from .generate import control_path
+from .metadata import provenance_attrs
 from .prms_file import ControlFile
 
 _USGS = "https://water.usgs.gov/water-resources/software/PRMS"
 RELEASES = {
     "5.2.1": f"{_USGS}/prms_5.2.1_linux.zip",
     "5.2.1.1": f"{_USGS}/prms_5.2.1.1_linux.zip",
+}
+#: sha256 of each zip as fetched (macos-arm64, 2026-10-21); fetch()
+#: refuses a download that differs, so "release" stays the file these
+#: digests name. None: not yet fetched here; fetch() prints the digest
+#: to record.
+RELEASE_SHA256 = {
+    "5.2.1": "529881883010094398b8c695fa09f38841e1184e1d62016fcb5d40d6e25680a6",
+    "5.2.1.1": None,
 }
 RELEASED_DIR = build.SRC_DIR / "released"  # gitignored
 #: the oracle's build files, overlaid on the release source so it builds
@@ -52,6 +68,10 @@ BUILD_FILES = (
 )
 #: overlaid too with --portability (same README group; C headers)
 PORTABILITY_FILES = ("mmf/defs.h", "mmf/protos.h")
+#: the oracle's csv writers, overlaid so the release writes G0 (full
+#: precision) like the oracle instead of F0.x / ES10.3 (2-5 digits);
+#: overlay_patch checks they differ from the release in FORMAT lines only
+OUTPUT_FILES = ("prms/nhru_summary.f90", "prms/nsegment_summary.f90")
 
 #: variant -> (source tree, double precision)
 VARIANTS = {
@@ -73,12 +93,12 @@ COMPARISONS = (
         "oracle_double",
     ),
     (
-        "Q8: precision alone, oracle single vs oracle double (same G0 output)",
+        "Q8: precision alone, oracle single vs oracle double",
         "oracle_single",
         "oracle_double",
     ),
     (
-        "release single vs release double (through the release's formats)",
+        "precision alone in the released code, release single vs double",
         "release_single",
         "release_double",
     ),
@@ -94,6 +114,19 @@ def fetch(version: str) -> pl.Path:
     if not zip_path.exists():
         print(f"downloading {url}", flush=True)
         urllib.request.urlretrieve(url, zip_path)
+    digest = hashlib.sha256(zip_path.read_bytes()).hexdigest()
+    expected = RELEASE_SHA256[version]
+    if expected is None:
+        print(
+            f"{zip_path.name}: sha256 {digest} not recorded; add it to "
+            "released.RELEASE_SHA256",
+            flush=True,
+        )
+    elif digest != expected:
+        raise ValueError(
+            f"{zip_path}: sha256 {digest}, expected {expected} "
+            "(RELEASE_SHA256); delete the file to re-download"
+        )
     if not extract_dir.exists():
         with zipfile.ZipFile(zip_path) as zz:
             zz.extractall(extract_dir)
@@ -103,14 +136,54 @@ def fetch(version: str) -> pl.Path:
     raise FileNotFoundError(f"no src/ with prms/ and mmf/ in {extract_dir}")
 
 
-def release_tree(version: str, portability: bool = False) -> pl.Path:
-    """The release source with the oracle's build files overlaid."""
-    tree = RELEASED_DIR / build.SOURCES[version]
-    if not tree.exists():
-        shutil.copytree(fetch(version), tree)
+def overlay_files(portability: bool) -> tuple[str, ...]:
+    return (
+        BUILD_FILES + OUTPUT_FILES + (PORTABILITY_FILES if portability else ())
+    )
+
+
+def overlay_patch(version: str) -> str:
+    """Unified diff, release -> oracle, of OUTPUT_FILES: the provenance
+    of the one source change the release build carries. Raises if a
+    changed line is not a FORMAT statement, so the overlay cannot
+    silently bring in a computational change. Trailing whitespace is
+    ignored (the oracle's copies lost some)."""
+    src = fetch(version)
     oracle = build.SRC_DIR / build.SOURCES[version]
-    files = BUILD_FILES + (PORTABILITY_FILES if portability else ())
-    for name in files:
+    out = []
+    for name in OUTPUT_FILES:
+        aa, bb = (
+            [ll.rstrip() + "\n" for ll in (dd / name).read_text(
+                errors="replace").splitlines()]
+            for dd in (src, oracle)
+        )
+        diff = list(
+            difflib.unified_diff(
+                aa, bb, f"release/{name}", f"oracle/{name}", n=0
+            )
+        )
+        changed = [
+            ll for ll in diff[2:]
+            if ll[0] in "+-" and not ll.startswith(("+++", "---"))
+        ]
+        bad = [ll for ll in changed if "FORMAT" not in ll]
+        if bad:
+            raise ValueError(f"{name}: non-FORMAT change in overlay: {bad}")
+        out += diff
+    return "".join(out)
+
+
+def release_tree(version: str, portability: bool = False) -> pl.Path:
+    """A fresh copy of the release source with the oracle's files
+    overlaid (overlay_files), rebuilt from the zip on every call so an
+    earlier call's overlay cannot linger."""
+    overlay_patch(version)  # the FORMAT-only guard
+    tree = RELEASED_DIR / build.SOURCES[version]
+    if tree.exists():
+        shutil.rmtree(tree)
+    shutil.copytree(fetch(version), tree)
+    oracle = build.SRC_DIR / build.SOURCES[version]
+    for name in overlay_files(portability):
         shutil.copy(oracle / name, tree / name)
     return tree
 
@@ -124,9 +197,9 @@ def build_variants(
     }
     exes = {}
     for variant, (tree, dbl) in VARIANTS.items():
-        binary = (
-            build.BIN_DIR
-            / f"prms_{version}_{build.platform_tag()}_{variant}"
+        binary = build.BIN_DIR / (
+            f"prms_{version}_{build.platform_tag()}_{variant}"
+            f"{build.exe_suffix()}"
         )
         if force or not binary.exists():
             build.compile_tree(trees[tree], binary, dbl=dbl)
@@ -134,8 +207,35 @@ def build_variants(
     return exes
 
 
+def variant_attrs(
+    control: ControlFile, variant: str, portability: bool
+) -> dict[str, str]:
+    """provenance_attrs with model_source and model_build saying what
+    this probe variant actually is; the default would claim the oracle's
+    double-precision build of the modified source for every variant."""
+    version = build.source_for(control.executable_desc)
+    tree, dbl = VARIANTS[variant]
+    attrs = provenance_attrs(control)
+    if tree == "release":
+        attrs["model_source"] = (
+            f"{RELEASES[version]} src/ with the oracle's "
+            f"{', '.join(overlay_files(portability))} overlaid "
+            f"(prms_src/released_comparison/overlay_{version}.patch)"
+        )
+    if not dbl:
+        attrs["model_build"] = attrs["model_build"].replace(
+            build.PRMS_BUILD, "make, single precision (as USGS ships)"
+        )
+    attrs["probe_variant"] = variant
+    return attrs
+
+
 def run_variant(
-    control: ControlFile, exe: pl.Path, variant: str, workers=None
+    control: ControlFile,
+    exe: pl.Path,
+    variant: str,
+    portability: bool,
+    workers=None,
 ) -> pl.Path:
     """Run and convert into ``output_probe_<variant>/``."""
     run.run_model(exe, control)
@@ -143,7 +243,12 @@ def run_variant(
     if dest.exists():
         shutil.rmtree(dest)
     shutil.move(control.output_dir, dest)
-    convert_csvs(control, output_dir=dest, workers=workers)
+    convert_csvs(
+        control,
+        output_dir=dest,
+        workers=workers,
+        global_attrs=variant_attrs(control, variant, portability),
+    )
     return dest
 
 
@@ -163,21 +268,6 @@ MODULE_ORDER = (
     "strmflow", "routing", "muskingum", "stream_temp", "basin",
 )
 _MODULE_ALIAS = {"et": "potet"}
-
-
-#: nhruOut_format -> the csv's absolute resolution (nhru_summary.f90:
-#: 2 = F0.2 ... 5 = F0.5); 1 is ES10.3, relative, not handled
-_OUT_RESOLUTION = {2: 1e-2, 3: 1e-3, 4: 1e-4, 5: 1e-5}
-
-
-def output_resolution(control: ControlFile) -> float:
-    """Absolute differences below this are the release's csv rounding
-    (the oracle's ``G0`` carries full precision): twice the half-unit of
-    the control's ``nhruOut_format``, i.e. one unit in the last digit."""
-    fmt = int(control._scalar("nhruOut_format", 1))
-    if fmt not in _OUT_RESOLUTION:
-        raise ValueError(f"{control.path}: nhruOut_format {fmt} (ES10.3)")
-    return _OUT_RESOLUTION[fmt]
 
 
 def variable_modules(version: str) -> dict[str, str]:
@@ -211,14 +301,13 @@ def first_divergence(
     ref_dir: pl.Path,
     new_dir: pl.Path,
     modules: dict[str, str],
-    atol: float,
     threshold: float = 1e-2,
 ) -> dict:
     """Where the two runs first part, HRU by HRU: the first day on
     which any HRU variable differs by more than ``threshold`` relative
-    to max(|ref|, |new|) and by more than ``atol`` absolute (the
-    control's csv resolution, output_resolution), and which variables
-    jump on that day.
+    to max(|ref|, |new|) and by more than ``ATOL_SCALE * max|ref|``
+    absolute (compare.diff_stats's floor), and which variables jump on
+    that day.
     HRUs are independent of one another in a non-cascade domain, so the
     earliest-jumping variables locate the process where the branch
     flips. Segment variables (dim nhm_seg) are not HRU-level and are
@@ -244,10 +333,15 @@ def first_divergence(
                 nhm_id = np.asarray(ref.variables["nhm_id"][:])
         diff = np.abs(bb - aa)
         big = (diff > threshold * np.maximum(np.abs(aa), np.abs(bb))) & (
-            diff > atol
+            diff > ATOL_SCALE * np.abs(aa).max()
         )
         first[name] = np.where(big.any(axis=0), big.argmax(axis=0), -1)
     names = list(first)
+    if not names:
+        raise ValueError(
+            f"{ref_dir} and {new_dir} share no variable on nhm_id; nothing "
+            "to locate"
+        )
     days = np.stack([first[nn] for nn in names])  # (variable, hru)
     never = np.iinfo(days.dtype).max
     earliest = np.where(days >= 0, days, never).min(axis=0)
@@ -274,16 +368,15 @@ def first_divergence(
     }
 
 
-def _divergence_lines(dv: dict, atol: float) -> list[str]:
+def _divergence_lines(dv: dict) -> list[str]:
     if not dv["diverged"]:
         return ["No HRU differs beyond the threshold."]
     fd = dv["first_day"]
     lines = [
         (
             f"{dv['diverged']} of {dv['nhru']} HRUs diverge beyond 1 % "
-            f"(absolute differences under {atol:g} ignored); first day "
-            f"index min {fd.min()}, median {int(np.median(fd))}, "
-            f"max {fd.max()}."
+            "(same absolute floor as the tables); first day index min "
+            f"{fd.min()}, median {int(np.median(fd))}, max {fd.max()}."
         ),
         "",
         "First module to jump (PRMS run order), HRUs:",
@@ -337,9 +430,7 @@ def report(
     control: ControlFile, dirs: dict[str, pl.Path], portability: bool
 ) -> str:
     version = build.source_for(control.executable_desc)
-    overlaid = BUILD_FILES + (PORTABILITY_FILES if portability else ())
     modules = variable_modules(version)
-    atol = output_resolution(control)
     lines = [
         (
             f"# Released PRMS {version} vs the oracle: "
@@ -350,13 +441,18 @@ def report(
             f"Platform {build.platform_tag()}, gfortran "
             f"{build.gfortran_version()} (the lock's). Release source: "
             f"{RELEASES[version]} ``src/`` with the oracle's "
-            f"{', '.join(overlaid)} overlaid. Each comparison: new "
-            "against ref, over every element of every variable both runs "
-            "produced; max rel is over elements where ref is nonzero; "
-            "the two counts also require an absolute difference above "
-            f"{atol:g}, the control's csv resolution (nhruOut_format), so "
-            "the release's output rounding does not count. Rows sorted "
-            "by the rel > 1 % count."
+            f"{', '.join(overlay_files(portability))} overlaid; the two "
+            "csv writers differ from the release's in FORMAT lines only "
+            f"(overlay_{version}.patch), so both trees write G0, every "
+            "digit, and every difference below is in the computed value. "
+            "Each comparison: new against ref, over every element of "
+            "every variable both runs produced; max rel is over elements "
+            "where ref is nonzero; the two counts also require an "
+            f"absolute difference above {ATOL_SCALE:g} times the "
+            "variable's largest |ref| (about ten single-precision epsilons "
+            "of its own scale), so values that are zero in both runs to "
+            "within precision do not count. Rows sorted by the rel > 1 % "
+            "count."
         ),
     ]
     for title, ref, new in COMPARISONS:
@@ -365,9 +461,7 @@ def report(
             & {pp.stem for pp in dirs[new].glob("*.nc")}
         )
         stats = [
-            diff_stats(
-                nn, dirs[ref] / f"{nn}.nc", dirs[new] / f"{nn}.nc", atol
-            )
+            diff_stats(nn, dirs[ref] / f"{nn}.nc", dirs[new] / f"{nn}.nc")
             for nn in names
         ]
         differing = [ss for ss in stats if ss["differing"]]
@@ -385,7 +479,7 @@ def report(
             lines += [""] + _table(differing)
         lines += ["", f"### Where it starts: {title}", ""]
         lines += _divergence_lines(
-            first_divergence(dirs[ref], dirs[new], modules, atol), atol
+            first_divergence(dirs[ref], dirs[new], modules)
         )
     return "\n".join(lines) + "\n"
 
@@ -423,7 +517,9 @@ def main(argv=None):
     else:
         exes = build_variants(version, args.force, args.portability)
         dirs = {
-            variant: run_variant(control, exe, variant, args.workers)
+            variant: run_variant(
+                control, exe, variant, args.portability, args.workers
+            )
             for variant, exe in exes.items()
         }
     text = report(control, dirs, args.portability)
@@ -431,7 +527,9 @@ def main(argv=None):
     if args.report:
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(text)
-        print(f"wrote {args.report}")
+        patch = args.report.with_name(f"overlay_{version}.patch")
+        patch.write_text(overlay_patch(version))
+        print(f"wrote {args.report} and {patch}")
 
 
 if __name__ == "__main__":

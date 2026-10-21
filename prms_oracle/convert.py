@@ -30,14 +30,14 @@ SKIP_CSVS = {"stats"}
 
 
 def _convert_one(args):
-    csv_path, nc_path, var_name, version, control_path = args
+    csv_path, nc_path, var_name, version, control_path, global_attrs = args
     control = ControlFile(control_path)
     variables = VariableTable(version, control)
     csv_to_netcdf(
         csv_path,
         nc_path,
         variables,
-        global_attrs=provenance_attrs(control),
+        global_attrs=global_attrs,
         var_name=var_name,
     )
     return nc_path
@@ -59,11 +59,18 @@ def csv_jobs(control: ControlFile, output_dir: pl.Path | None = None):
 
 
 def convert_csvs(
-    control: ControlFile, output_dir: pl.Path | None = None, workers=None
+    control: ControlFile,
+    output_dir: pl.Path | None = None,
+    workers=None,
+    global_attrs: dict[str, str] | None = None,
 ):
+    """``global_attrs`` (default provenance_attrs(control), computed once
+    here rather than per csv) go on every file; released.py passes each
+    probe variant's own, as the default describes the oracle's build."""
     version = VariableTable.for_control(control).version
+    attrs = global_attrs or provenance_attrs(control)
     jobs = [
-        (csv, nc, name, version, control.path)
+        (csv, nc, name, version, control.path, attrs)
         for csv, nc, name in csv_jobs(control, output_dir)
     ]
     if workers == 0:

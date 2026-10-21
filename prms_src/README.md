@@ -22,7 +22,8 @@ Build and portability, no effect on results:
 
 Output formatting only, so the csv carries full double precision:
 
-- `prms/nhru_summary.f90`, `prms/nsegment_summary.f90`: `F0.x` / `ES10.3` formats replaced by `G0` (both).
+- `prms/nsegment_summary.f90`: every output format (`ES10.3`, `F0.2`-`F0.5`) replaced by `G0` (both).
+- `prms/nhru_summary.f90`: in 5.2.1 the daily formats 2-5 (`F0.2`-`F0.5`) are `G0`; daily format 1 (`ES10.3`), the monthly/yearly formats and the gridded-csv formats (`nhruOutNcol > 0`) are unchanged. In 5.2.1.1 all non-gridded formats are `G0`; the gridded formats have only their last column changed, and format 1's (`9014`) reads `ESG0`, not a valid edit descriptor -- unreachable here, as no control sets `nhruOutNcol`. The oracle's controls use `nhruOut_format` 4 or 5.
 - `prms/write_climate_hru.f90`: `E12.4` replaced by `G0` (5.2.1).
 - `prms/soltab.f90`: `soltab_debug` written with `F17.10` and with the `Soltab_horad_potsw` table added; 5.2.1.1 writes it as `soltab_debug_5.2.1.1`.
 

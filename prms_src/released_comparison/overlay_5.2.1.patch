@@ -1,0 +1,36 @@
+--- release/prms/nhru_summary.f90
++++ oracle/prms/nhru_summary.f90
+@@ -291,3 +291,3 @@
+- 9005 FORMAT ('(I4, 2(''-'',I2.2),',I0,'('','',F0.4))')
+- 9006 FORMAT ('(I4, 2(''-'',I2.2),',I0,'('','',F0.3))')
+- 9007 FORMAT ('(I4, 2(''-'',I2.2),',I0,'('','',F0.2))')
++ 9005 FORMAT ('(I4, 2(''-'',I2.2),',I0,'('','',G0))')  !jdh modified F0.4 to G9
++ 9006 FORMAT ('(I4, 2(''-'',I2.2),',I0,'('','',G0))')  !jdh modified F0.3 to G9
++ 9007 FORMAT ('(I4, 2(''-'',I2.2),',I0,'('','',G0))')  !jdh modified F0.2 to G9
+@@ -298 +298 @@
+- 9012 FORMAT ('(I4, 2(''-'',I2.2),',I0,'('','',F0.5))')
++ 9012 FORMAT ('(I4, 2(''-'',I2.2),',I0,'('','',G0))')  !jdh modified F0.5 to G9
+--- release/prms/nsegment_summary.f90
++++ oracle/prms/nsegment_summary.f90
+@@ -258 +258 @@
+- 9001 FORMAT ('(I4, 2(''-'',I2.2),',I0,'('','',ES10.3))')
++ 9001 FORMAT ('(I4, 2(''-'',I2.2),',I0,'('','',G0))')    !jdh - modified from ES10.3
+@@ -260,9 +260,9 @@
+- 9003 FORMAT ('(I4,', I0,'('','',ES10.3))')
+- 9005 FORMAT ('(I4, 2(''-'',I2.2),',I0,'('','',F0.4))')
+- 9006 FORMAT ('(I4, 2(''-'',I2.2),',I0,'('','',F0.3))')
+- 9007 FORMAT ('(I4, 2(''-'',I2.2),',I0,'('','',F0.2))')
+- 9008 FORMAT ('(I4,', I0,'('','',F0.4))')
+- 9009 FORMAT ('(I4,', I0,'('','',F0.3))')
+- 9010 FORMAT ('(I4,', I0,'('','',F0.2))')
+- 9011 FORMAT ('(I4,', I0,'('','',F0.5))')
+- 9012 FORMAT ('(I4, 2(''-'',I2.2),',I0,'('','',F0.5))')
++ 9003 FORMAT ('(I4,', I0,'('','',G0))')                  !jdh - modified from ES10.3
++ 9005 FORMAT ('(I4, 2(''-'',I2.2),',I0,'('','',G0))')    !jdh - modified from F0.4
++ 9006 FORMAT ('(I4, 2(''-'',I2.2),',I0,'('','',G0))')    !jdh - modified from F0.3
++ 9007 FORMAT ('(I4, 2(''-'',I2.2),',I0,'('','',G0))')    !jdh - modified from F0.2
++ 9008 FORMAT ('(I4,', I0,'('','',G0))')                  !jdh - modified from F0.4
++ 9009 FORMAT ('(I4,', I0,'('','',G0))')                  !jdh - modified from F0.3
++ 9010 FORMAT ('(I4,', I0,'('','',G0))')                  !jdh - modified from F0.2
++ 9011 FORMAT ('(I4,', I0,'('','',G0))')                  !jdh - modified from F0.5
++ 9012 FORMAT ('(I4, 2(''-'',I2.2),',I0,'('','',G0))')    !jdh - modified from F0.5

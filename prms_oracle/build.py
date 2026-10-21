@@ -65,15 +65,28 @@ def platform_tag() -> str:
     return f"{system}-{arch}"
 
 
+def lock_platform() -> str:
+    """conda-lock's name for this platform; the three supported ones are
+    LOCK_PLATFORM's keys. On the path of every key and every netCDF
+    write, so an unsupported platform fails here with its name."""
+    tag = platform_tag()
+    if tag not in LOCK_PLATFORM:
+        raise ValueError(
+            f"platform {tag}: no lock file; supported: "
+            f"{', '.join(LOCK_PLATFORM)} (README 'Environment')"
+        )
+    return LOCK_PLATFORM[tag]
+
+
 def lock_file() -> pl.Path:
     """The resolved environment for this platform, solved from
     environment.yaml by ``conda-lock`` (README "Environment")."""
-    return REPO_ROOT / "envs" / f"conda-{LOCK_PLATFORM[platform_tag()]}.lock"
+    return REPO_ROOT / "envs" / f"conda-{lock_platform()}.lock"
 
 
 def gfortran_version() -> str:
     """The gfortran the lock file pins (what CI compiles PRMS with)."""
-    name = LOCK_PLATFORM[platform_tag()]
+    name = lock_platform()
     for line in lock_file().read_text().splitlines():
         if f"/{name}/gfortran-" in line:
             return line.rsplit("/", 1)[1].split("-")[1]
@@ -100,8 +113,13 @@ def _exe_path(version: str | None) -> pl.Path:
     tag = platform_tag()
     if version is None:
         return BIN_DIR / GSFLOW_BINARIES[tag.split("-")[0]]
-    suffix = ".exe" if tag.startswith("windows") else ""
-    return BIN_DIR / f"prms_{version}_{tag}_dbl_prec{suffix}"
+    return BIN_DIR / f"prms_{version}_{tag}_dbl_prec{exe_suffix()}"
+
+
+def exe_suffix() -> str:
+    """``.exe`` on Windows, where CreateProcess will not find an
+    extensionless binary; empty elsewhere."""
+    return ".exe" if platform_tag().startswith("windows") else ""
 
 
 def compile_prms(version: str, force: bool = False) -> pl.Path:

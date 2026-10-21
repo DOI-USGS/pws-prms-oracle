@@ -14,6 +14,9 @@ Files:
 
 - `hru_1_nhm.md`, `drb_2yr_nhm.md` -- the generated reports, one per
   domain, unedited output of `prms_oracle.released` (below).
+- `overlay_5.2.1.patch` -- the one source change the release build
+  carries (the csv writers' FORMAT lines, below), written by the same
+  run; the release source itself is not kept.
 - this README -- what was done and what the reports show.
 
 ## What was done
@@ -28,15 +31,23 @@ four PRMS binaries and runs the control with each:
 | `oracle_single` | `prms_src/prms5.2.1/` (the oracle's, with the local changes) | single |
 | `oracle_double` | same -- **the oracle's answers** | double |
 
-The release source gets only the oracle's build files overlaid
-(`Makefile`, `makelist`, `makelist_double_precision`, `mmf/Makefile`,
+The release source gets the oracle's build files overlaid (`Makefile`,
+`makelist`, `makelist_double_precision`, `mmf/Makefile`,
 `prms/Makefile`, and with `--portability` the `mmf/defs.h` /
 `mmf/protos.h` `ftnlen int -> long` change, without which the release
 source does not run with gfortran 15 on arm64: `declvar ... key ''
-already exists`). No Fortran is touched. "Release" therefore means the
-released code compiled here with the lock file's gfortran, not the
-Linux binary in the zip; the shipped binary would add a compiler
-difference this comparison does not measure.
+already exists`), and its two csv writers, `prms/nhru_summary.f90` and
+`prms/nsegment_summary.f90`. Those differ from the release's in their
+FORMAT lines only (`overlay_5.2.1.patch`; `prms_oracle.released`
+refuses to build if any other line differs): the release writes `F0.2`
+to `F0.5` or `ES10.3` -- 2 to 5 decimals, or 4 significant digits --
+which is a lossy compression of the computed value, and the oracle
+writes `G0`, every digit. With both trees writing `G0` the comparison is
+of the numbers the two codes compute, not of the output format. No
+other Fortran is touched. "Release" therefore means the released code
+compiled here with the lock file's gfortran, not the Linux binary in the
+zip; the shipped binary would add a compiler difference this comparison
+does not measure.
 
 Each run's csv output is converted with the oracle's converter and the
 four runs are compared pairwise:
@@ -45,17 +56,19 @@ four runs are compared pairwise:
 |---|---|
 | `release_single` vs `oracle_double` | everything: the oracle's answers against PRMS as shipped (Q2) |
 | `release_double` vs `oracle_double` | the code changes alone, same precision |
-| `oracle_single` vs `oracle_double` | precision alone, same code, same `G0` output (Q8) |
-| `release_single` vs `release_double` | precision alone in the released code, through its output formats |
+| `oracle_single` vs `oracle_double` | precision alone, same code (Q8) |
+| `release_single` vs `release_double` | precision alone in the released code |
 
 For every variable the report gives the number of elements differing, the
 largest absolute and relative difference, and how many elements differ by
-more than 0.1 % and more than 1 %. The release writes its csv with the
-control's `nhruOut_format` (`F0.4` for drb_2yr, `F0.5` for hru_1), so
-absolute differences below one unit of that last digit are ignored in the
-counts: a comparison with a release build on either side is otherwise
-dominated by that rounding at small values. The oracle writes `G0`, full
-precision.
+more than 0.1 % and more than 1 %. Every difference is in the computed
+value: both trees write full precision (above), so there is no output
+rounding to discount. The two counts do carry an absolute floor,
+`1e-6` times the variable's largest value over the run (about ten
+single-precision epsilons of its own scale, `compare.ATOL_SCALE`):
+three of the four comparisons are across precisions, and without the
+floor they are led by storages that have drained to 1e-13 in one build
+and 1e-11 in the other -- zero in both, a 100 % relative difference.
 
 Then, for each comparison, "where it starts": HRUs are independent of one
 another in these domains (no cascades; segments only collect), so for
@@ -72,47 +85,50 @@ HRUs and 456 segments, 1979-1980 (731 days).
 ## What the reports show
 
 **Precision changes the answers, materially on a basin.** Same source,
-same `G0` output, single vs double precision on drb_2yr: `seg_outflow`
-differs on every segment-day; on 7.5 % of them by more than 0.1 % and on
-2.0 % (6546 segment-days) by more than 1 %, the largest being 153 cfs in
-single precision against 645 in double on one segment-day. Behind it,
-groundwater inflow `gwres_in` differs by more than 1 % on 2618 HRU-days
-(largest 1839 of 7976 acre-inches, 23 %), `soil_moist_tot` on 1911 (1.23
-of 7.66 inches), `snowmelt` on 277, `sroff` on 459; depression storage
-`dprst_vol_open` on 1384 HRU-days, draining to near zero in one build
-while holding 3588 acre-inches in the other. The released code's own
-single vs double build (fourth comparison) gives the same counts
-(`seg_outflow` 6557 segment-days above 1 %, same maximum), so this is
-PRMS 5.2.1's sensitivity to the precision it is compiled at, not anything
-the oracle changed. On hru_1 the same effect is small: `seg_outflow`
-differs every day but at most 0.29 %, never above 1 %.
+single vs double precision on drb_2yr: `seg_outflow` differs on every
+segment-day; on 7.1 % of them by more than 0.1 % and on 2.0 % (6546
+segment-days) by more than 1 %, the largest being 153 cfs in single
+precision against 645 in double on one segment-day. Behind it,
+groundwater inflow `gwres_in` differs by more than 1 % on 2439 HRU-days
+(largest 1839 of 7976 acre-inches, 23 %), `soil_moist_tot` on 1913 (1.23
+of 7.66 inches), `snowmelt` on 277, `sroff` on 619; depression storage
+`dprst_vol_open` on 1305 HRU-days, the largest a 3588 acre-inch
+difference on an HRU-day where single precision holds 509. The released
+code's own single vs double build (fourth comparison) gives the same
+counts (`seg_outflow` 6544 segment-days above 1 %, same maximum), so
+this is PRMS 5.2.1's sensitivity to the precision it is compiled at, not
+anything the oracle changed. On hru_1 the same effect is small:
+`seg_outflow` differs every day but at most 0.29 %, never above 1 %.
 
 **Where precision bites: the day the snowpack clears.** Of drb_2yr's 765
 HRUs, 73 ever diverge beyond 1 % from precision alone, none before day
-34, median day 94. In 71 of them the first variables to jump are
-`snowcomp`'s `albedo`, `pk_den` and `pst` together, usually alone (23
-HRUs; example HRU 5493, 1979-03-17), sometimes with `tcal` (5 HRUs) or
-with `contrib_fraction`, `sroff` and what they feed: the pack clears one
-day earlier in one build than the other, and the three variables reset
-to zero on that day (`snowcomp.f90`, the `Pst = 0.0D0` / `Pk_den = 0.0`
-/ `Albedo = 0.0` branches; the `Pkwater_equiv < DNEARZERO` tests in
-`srunoff.f90:987,1337` are the same edge seen from the runoff side). The
-remaining two: `dprst_vol_open` alone (HRU 5350, 1979-08-08, the
-depression store reaching empty on different days; `srunoff.f90`
-`dprst_comp`) and `gwres_in` alone (HRU 5674, 1979-07-30). On hru_1 the
-single HRU's first jump is the same `albedo`/`pk_den`/`pst` pattern with
-`contrib_fraction`, 1979-03-24, day 82. So the knife edge is the snowpack
-existence threshold; depression-storage emptiness is a second, rarer one.
-A one-day shift of a pack-clearing day moves that day's melt and runoff
-by 100 %, then recharge, groundwater and streamflow by less for weeks.
+34, median day 90. In 69 of them `snowcomp` jumps first, nearly always
+`albedo`, `pk_den` and `pst` together -- alone (10 HRUs; example HRU
+5631, 1979-02-04), with `imperv_evap` (8), with `contrib_fraction`,
+`sroff` and what they feed (4 and more in smaller groups) -- or `tcal`
+alone (5 HRUs; HRU 5407, 1979-03-24): the pack clears one day earlier in
+one build than the other, and the three variables reset to zero on that
+day (`snowcomp.f90`, the `Pst = 0.0D0` / `Pk_den = 0.0` / `Albedo = 0.0`
+branches; the `Pkwater_equiv < DNEARZERO` tests in `srunoff.f90:987,1337`
+are the same edge seen from the runoff side). The remaining four lead in
+`soilzone` (`recharge` with `ssr_to_gw`, 2 HRUs; HRU 5674, 1979-07-30)
+or `srunoff`. On hru_1 the single HRU's first jump is the same
+`albedo`/`pk_den`/`pst` pattern with `contrib_fraction` and `hru_sroffp`,
+1979-03-24, day 82. So the knife edge is the snowpack existence
+threshold; depression storage (`dprst_vol_open`, 1305 HRU-days above
+1 %) follows it rather than leading. A one-day shift of a pack-clearing
+day moves that day's melt and runoff by 100 %, then recharge,
+groundwater and streamflow by less for weeks.
 
 **The code changes alone are an order smaller in streamflow and act
 through the same edge.** `release_double` vs `oracle_double` on drb_2yr:
-`seg_outflow` above 0.1 % on 715 segment-days, above 1 % on 75 (largest
-19 %, 61 of 15960 cfs); `gwres_in` above 1 % on 291 HRU-days, `snowmelt`
-on 25, `sroff` on 31. "Where it starts": 31 HRUs, every one of them
-`snowcomp` first (`albedo`/`pk_den`/`pst`, 13 alone; example HRU 5763,
-1979-03-21); no other module leads. That matches the list in `../README.md`: the
+`seg_outflow` above 0.1 % on 686 segment-days, above 1 % on 74 (largest
+59 of 5265 cfs; largest relative 19 %); `gwres_in` above 1 % on 163
+HRU-days, `snowmelt` on 26, `sroff` on 50. "Where it starts": 38 HRUs,
+29 of them `snowcomp` first (`albedo`/`pk_den`/`pst`, 12 alone; example
+HRU 5763, 1979-03-21), 7 `srunoff` (`imperv_evap` alone, 6; HRU 5509,
+1979-03-15) and 2 `soilzone` (`potet_lower`) -- evaporation terms that
+sit downstream of the pack. That matches the list in `../README.md`: the
 value-changing local changes are the `snowcomp.f90` pack-clearing
 conditions and the `CLOSEZERO` / `DNEARZERO` constants, i.e. a
 deliberate move of this same threshold to where pywatershed puts it. On
@@ -121,7 +137,7 @@ and `seg_outflow` never differs by more than 1 %.
 
 **Against PRMS as shipped** (`release_single` vs `oracle_double`): the
 sum of the two, dominated by precision -- `seg_outflow` above 1 % on
-6551 segment-days (2.0 %), largest 8.4x; "where it starts" 75 HRUs, 73
+6549 segment-days (2.0 %), largest 8.4x; "where it starts" 76 HRUs, 71
 `snowcomp` first. A user comparing the oracle's (or pywatershed's)
 answers with the USGS-shipped executable on an NHM domain must expect
 differences of this size, not rounding.
@@ -152,12 +168,15 @@ Consequences:
     conda activate prms_oracle
     python -m prms_oracle.released drb_2yr nhm --portability --report prms_src/released_comparison/drb_2yr_nhm.md
 
-Downloads `prms_5.2.1_linux.zip` into `prms_src/released/` (gitignored),
-builds the four binaries under `bin/` (`prms_5.2.1_<platform>_<variant>`,
+Downloads `prms_5.2.1_linux.zip` into `prms_src/released/` (gitignored)
+and checks its sha256 against `released.RELEASE_SHA256`, builds the four
+binaries under `bin/` (`prms_5.2.1_<platform>_<variant>`,
 gitignored), runs the control four times into
 `domains/<domain>/output_probe_<variant>/` (gitignored; the domain's own
 `output/` is removed, as any run removes it), converts, and writes the
-report. `--no-run` reuses the four output directories and only reports;
+report and `overlay_5.2.1.patch`. The release tree is rebuilt from the
+zip on every run, so no overlay outlives the run that made it. `--no-run`
+reuses the four output directories and only reports;
 `--force` rebuilds the binaries. The HRU-level search is
 `prms_oracle.released.first_divergence`; the per-variable statistics are
 `prms_oracle.compare.diff_stats`. Neither is part of any artifact key
