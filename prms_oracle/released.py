@@ -19,13 +19,19 @@ removes it.
 
 import argparse
 import pathlib as pl
+import re
 import shutil
 import urllib.request
 import zipfile
+from collections import Counter
+
+import netCDF4 as nc4
+import numpy as np
 
 from . import build, run
 from .compare import diff_stats
 from .convert import convert_csvs
+from .declvar_scan import _join_continuations
 from .generate import control_path
 from .prms_file import ControlFile
 
@@ -141,6 +147,174 @@ def run_variant(
     return dest
 
 
+#: declvar's first two arguments: the module name (a variable such as
+#: MODNAME or Soilzone_module, or a literal) and the variable name
+_RE_DECL = re.compile(
+    r"declvar(?:_\w+)?\s*\(\s*(\w+|'[^']*')\s*,\s*'([A-Za-z_0-9]+)'",
+    re.IGNORECASE,
+)
+#: PRMS's run order (call_modules.f90); unknown modules sort last.
+#: "basin" declares the end-of-step sums (hru_storage), so it goes last
+MODULE_ORDER = (
+    "cascade", "climate_hru", "precip", "temp", "soltab",
+    "solrad", "ddsolrad", "ccsolrad", "transp", "transp_tindex",
+    "transp_frost", "potet", "potet_jh", "potet_pt", "potet_pm",
+    "intcp", "snowcomp", "glacr", "srunoff", "soilzone", "gwflow",
+    "strmflow", "routing", "muskingum", "stream_temp", "basin",
+)
+_MODULE_ALIAS = {"et": "potet"}
+
+
+#: nhruOut_format -> the csv's absolute resolution (nhru_summary.f90:
+#: 2 = F0.2 ... 5 = F0.5); 1 is ES10.3, relative, not handled
+_OUT_RESOLUTION = {2: 1e-2, 3: 1e-3, 4: 1e-4, 5: 1e-5}
+
+
+def output_resolution(control: ControlFile) -> float:
+    """Absolute differences below this are the release's csv rounding
+    (the oracle's ``G0`` carries full precision): twice the half-unit of
+    the control's ``nhruOut_format``, i.e. one unit in the last digit."""
+    fmt = int(control._scalar("nhruOut_format", 1))
+    if fmt not in _OUT_RESOLUTION:
+        raise ValueError(f"{control.path}: nhruOut_format {fmt} (ES10.3)")
+    return _OUT_RESOLUTION[fmt]
+
+
+def variable_modules(version: str) -> dict[str, str]:
+    """Variable -> the module that computes it, from the declvar
+    calls: ``MODNAME`` means the declaring file; ``climateflow.f90``
+    declares shared state under the computing module's name
+    (``Soilzone_module``, ``Et_module``, ...)."""
+    src = build.SRC_DIR / build.SOURCES[version] / "prms"
+    modules: dict[str, str] = {}
+    for path in sorted(src.glob("*.f90")):
+        text = _join_continuations(path.read_text(errors="replace"))
+        for mm in _RE_DECL.finditer(text):
+            mod, name = mm.groups()
+            mod = mod.strip("'")
+            if mod.upper() == "MODNAME":
+                mod = path.stem
+            mod = mod.lower().removesuffix("_module")
+            modules.setdefault(name.lower(), _MODULE_ALIAS.get(mod, mod))
+    return modules
+
+
+def _module_rank(module: str) -> int:
+    return (
+        MODULE_ORDER.index(module)
+        if module in MODULE_ORDER
+        else len(MODULE_ORDER)
+    )
+
+
+def first_divergence(
+    ref_dir: pl.Path,
+    new_dir: pl.Path,
+    modules: dict[str, str],
+    atol: float,
+    threshold: float = 1e-2,
+) -> dict:
+    """Where the two runs first part, HRU by HRU: the first day on
+    which any HRU variable differs by more than ``threshold`` relative
+    to max(|ref|, |new|) and by more than ``atol`` absolute (the
+    control's csv resolution, output_resolution), and which variables
+    jump on that day.
+    HRUs are independent of one another in a non-cascade domain, so the
+    earliest-jumping variables locate the process where the branch
+    flips. Segment variables (dim nhm_seg) are not HRU-level and are
+    left out."""
+    first: dict[str, np.ndarray] = {}
+    dates = None
+    for path in sorted(ref_dir.glob("*.nc")):
+        name = path.stem
+        if not (new_dir / path.name).exists():
+            continue
+        with (
+            nc4.Dataset(path) as ref,
+            nc4.Dataset(new_dir / path.name) as new,
+        ):
+            var = ref.variables[name]
+            if var.dimensions[1] != "nhm_id":
+                continue
+            aa = np.asarray(var[:], dtype=np.float64)
+            bb = np.asarray(new.variables[name][:], dtype=np.float64)
+            if dates is None:
+                tt = ref.variables["time"]
+                dates = nc4.num2date(tt[:], tt.units, calendar="standard")
+                nhm_id = np.asarray(ref.variables["nhm_id"][:])
+        diff = np.abs(bb - aa)
+        big = (diff > threshold * np.maximum(np.abs(aa), np.abs(bb))) & (
+            diff > atol
+        )
+        first[name] = np.where(big.any(axis=0), big.argmax(axis=0), -1)
+    names = list(first)
+    days = np.stack([first[nn] for nn in names])  # (variable, hru)
+    never = np.iinfo(days.dtype).max
+    earliest = np.where(days >= 0, days, never).min(axis=0)
+    diverged = np.where(earliest < never)[0]
+    by_variables: Counter = Counter()
+    by_module: Counter = Counter()
+    example: dict[tuple, tuple] = {}
+    for hh in diverged:
+        hits = np.where(days[:, hh] == earliest[hh])[0]
+        jumped = tuple(sorted(names[ii] for ii in hits))
+        by_variables[jumped] += 1
+        mods = (modules.get(vv, "?") for vv in jumped)
+        by_module[min(mods, key=_module_rank)] += 1
+        when = str(dates[earliest[hh]])[:10]
+        example.setdefault(jumped, (int(nhm_id[hh]), when))
+    return {
+        "nhru": int(days.shape[1]),
+        "diverged": int(diverged.size),
+        "first_day": earliest[diverged],
+        "by_variables": by_variables,
+        "by_module": by_module,
+        "example": example,
+        "modules": modules,
+    }
+
+
+def _divergence_lines(dv: dict, atol: float) -> list[str]:
+    if not dv["diverged"]:
+        return ["No HRU differs beyond the threshold."]
+    fd = dv["first_day"]
+    lines = [
+        (
+            f"{dv['diverged']} of {dv['nhru']} HRUs diverge beyond 1 % "
+            f"(absolute differences under {atol:g} ignored); first day "
+            f"index min {fd.min()}, median {int(np.median(fd))}, "
+            f"max {fd.max()}."
+        ),
+        "",
+        "First module to jump (PRMS run order), HRUs:",
+        "",
+        "| module | HRUs |",
+        "|---|---|",
+    ]
+    by_module = sorted(
+        dv["by_module"].items(), key=lambda kv: _module_rank(kv[0])
+    )
+    for mod, cnt in by_module:
+        lines.append(f"| {mod} | {cnt} |")
+    lines += [
+        "",
+        (
+            "Variables jumping together on an HRU's first day (top 15), "
+            "with one example HRU and date:"
+        ),
+        "",
+        "| variables (module) | HRUs | example nhm_id, date |",
+        "|---|---|---|",
+    ]
+    for jumped, cnt in dv["by_variables"].most_common(15):
+        named = ", ".join(
+            f"{vv} ({dv['modules'].get(vv, '?')})" for vv in jumped
+        )
+        hru, date = dv["example"][jumped]
+        lines.append(f"| {named} | {cnt} | {hru}, {date} |")
+    return lines
+
+
 def _table(stats: list[dict]) -> list[str]:
     lines = [
         (
@@ -164,6 +338,8 @@ def report(
 ) -> str:
     version = build.source_for(control.executable_desc)
     overlaid = BUILD_FILES + (PORTABILITY_FILES if portability else ())
+    modules = variable_modules(version)
+    atol = output_resolution(control)
     lines = [
         (
             f"# Released PRMS {version} vs the oracle: "
@@ -176,8 +352,11 @@ def report(
             f"{RELEASES[version]} ``src/`` with the oracle's "
             f"{', '.join(overlaid)} overlaid. Each comparison: new "
             "against ref, over every element of every variable both runs "
-            "produced; max rel and the two counts are over elements "
-            "where ref is nonzero. Rows sorted by the rel > 1 % count."
+            "produced; max rel is over elements where ref is nonzero; "
+            "the two counts also require an absolute difference above "
+            f"{atol:g}, the control's csv resolution (nhruOut_format), so "
+            "the release's output rounding does not count. Rows sorted "
+            "by the rel > 1 % count."
         ),
     ]
     for title, ref, new in COMPARISONS:
@@ -186,7 +365,9 @@ def report(
             & {pp.stem for pp in dirs[new].glob("*.nc")}
         )
         stats = [
-            diff_stats(nn, dirs[ref] / f"{nn}.nc", dirs[new] / f"{nn}.nc")
+            diff_stats(
+                nn, dirs[ref] / f"{nn}.nc", dirs[new] / f"{nn}.nc", atol
+            )
             for nn in names
         ]
         differing = [ss for ss in stats if ss["differing"]]
@@ -202,6 +383,10 @@ def report(
         ]
         if differing:
             lines += [""] + _table(differing)
+        lines += ["", f"### Where it starts: {title}", ""]
+        lines += _divergence_lines(
+            first_divergence(dirs[ref], dirs[new], modules, atol), atol
+        )
     return "\n".join(lines) + "\n"
 
 
@@ -217,17 +402,30 @@ def main(argv=None):
         help="also overlay mmf/defs.h and mmf/protos.h on the release source",
     )
     parser.add_argument("--workers", type=int, default=None)
+    parser.add_argument(
+        "--no-run",
+        action="store_true",
+        help="reuse the existing output_probe_* directories; only report",
+    )
     args = parser.parse_args(argv)
 
     control = ControlFile(control_path(args.domain, args.control))
     version = build.source_for(control.executable_desc)
     if version is None:
         raise SystemExit(f"{control.path}: GSFLOW has no released source here")
-    exes = build_variants(version, args.force, args.portability)
-    dirs = {
-        variant: run_variant(control, exe, variant, args.workers)
-        for variant, exe in exes.items()
-    }
+    if args.no_run:
+        dirs = {
+            vv: control.path.parent / f"output_probe_{vv}" for vv in VARIANTS
+        }
+        missing = [str(dd) for dd in dirs.values() if not dd.is_dir()]
+        if missing:
+            raise SystemExit(f"--no-run but missing: {missing}")
+    else:
+        exes = build_variants(version, args.force, args.portability)
+        dirs = {
+            variant: run_variant(control, exe, variant, args.workers)
+            for variant, exe in exes.items()
+        }
     text = report(control, dirs, args.portability)
     print(text)
     if args.report:

@@ -87,12 +87,16 @@ def compare_files(
     return None
 
 
-def diff_stats(name: str, ref_path: pl.Path, new_path: pl.Path) -> dict:
+def diff_stats(
+    name: str, ref_path: pl.Path, new_path: pl.Path, atol: float = 0.0
+) -> dict:
     """Value statistics of ``new`` against ``ref`` for variable ``name``
     (released.py): elements compared and differing, max absolute
     difference with the ref value there, max relative difference over
     the elements where ref is nonzero and how many of those exceed 0.1 %
-    and 1 %. No tolerance, no verdict."""
+    and 1 % while also exceeding ``atol`` absolute (the output format's
+    rounding, so a rounding flip of a tiny value does not count). No
+    verdict."""
     with nc4.Dataset(ref_path) as ref, nc4.Dataset(new_path) as new:
         aa = np.asarray(ref.variables[name][:], dtype=np.float64)
         bb = np.asarray(new.variables[name][:], dtype=np.float64)
@@ -102,6 +106,7 @@ def diff_stats(name: str, ref_path: pl.Path, new_path: pl.Path) -> dict:
     at = np.unravel_index(np.argmax(diff), diff.shape) if diff.size else ()
     nonzero = aa != 0
     rel = diff[nonzero] / np.abs(aa[nonzero])
+    beyond = diff[nonzero] > atol
     return {
         "name": name,
         "compared": int(diff.size),
@@ -110,8 +115,8 @@ def diff_stats(name: str, ref_path: pl.Path, new_path: pl.Path) -> dict:
         "ref_at_max": float(aa[at]) if diff.size else 0.0,
         "max_rel": float(rel.max()) if rel.size else 0.0,
         # how widespread: elements (ref nonzero) beyond 0.1 % and 1 %
-        "rel_gt_1e-3": int((rel > 1e-3).sum()),
-        "rel_gt_1e-2": int((rel > 1e-2).sum()),
+        "rel_gt_1e-3": int(((rel > 1e-3) & beyond).sum()),
+        "rel_gt_1e-2": int(((rel > 1e-2) & beyond).sum()),
     }
 
 
