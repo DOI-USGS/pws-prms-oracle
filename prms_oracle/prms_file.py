@@ -81,13 +81,17 @@ class ControlFile:
         return self.path.parent / dirs.pop()
 
     def _out_vars(self, prefix: str) -> list[str]:
-        """``<prefix>OutVar_names`` when ``<prefix>OutON_OFF`` is on, else
-        nothing: the summary module writes no file otherwise."""
+        """The first ``<prefix>OutVars`` of ``<prefix>OutVar_names`` when
+        ``<prefix>OutON_OFF`` is on, else nothing: the summary module
+        loops ``DO jj = 1, N<prefix>OutVars`` and writes no file
+        otherwise (fgr_ag_2yr analysis.control lists two segment
+        variables but declares one; only seg_outflow is written)."""
         if int(self._scalar(f"{prefix}OutON_OFF", 0)) == 0:
             return []
-        return [
+        names = [
             str(vv) for vv in self.entries.get(f"{prefix}OutVar_names", [])
         ]
+        return names[: int(self._scalar(f"{prefix}OutVars", len(names)))]
 
     @property
     def nhru_out_vars(self) -> list[str]:
