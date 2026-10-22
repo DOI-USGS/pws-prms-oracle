@@ -51,6 +51,7 @@ def test_hash_tree_excludes_run_products(tmp_path):
     (root / "output" / "v.csv").write_bytes(b"1")
     (root / "soltab_debug").write_bytes(b"x")
     (root / "run.log").write_bytes(b"x")
+    (root / "cascade.msgs").write_bytes(b"x")
     (root / ".oracle_ikey").write_bytes(b"0123456789abcdef\n")
     (root / "prcp.nc").write_bytes(b"x")
     assert (

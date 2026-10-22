@@ -15,6 +15,7 @@ domains/*/*.log
 domains/*/*.day
 domains/*/soltab_debug*
 domains/*/soltab_*.csv
+domains/*/*.msgs
 domains/*/.oracle_ikey
 domains/sagehen_gridded_5yr/prcp.nc
 domains/sagehen_gridded_5yr/tmax.nc

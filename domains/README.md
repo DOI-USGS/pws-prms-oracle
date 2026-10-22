@@ -4,8 +4,8 @@ Each directory holds one domain's inputs: PRMS control files (one per
 answer set), the parameter file(s), climate-by-HRU (CBH) forcing, and
 observations. The oracle runs every `*.control` in a directory and
 publishes the converted output as that control's answer set. Run products
-(`output*/`, `*.out`, `*.day`, `soltab_debug*`, `.oracle_ikey`) are never
-committed.
+(`output*/`, `*.out`, `*.day`, `soltab_debug*`, `*.msgs`, `.oracle_ikey`) are
+never committed.
 
 | Domain | What it is | Period | Model |
 |---|---|---|---|

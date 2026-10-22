@@ -48,6 +48,7 @@ GENERATED_PATTERNS = (
     "*.day",
     "soltab_debug*",
     "soltab_*.csv",
+    "*.msgs",
     IKEY_MARKER,
     ".DS_Store",
 )
