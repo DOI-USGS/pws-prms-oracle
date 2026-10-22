@@ -38,7 +38,12 @@ One domain x control at a time; all commands run from the repository root.
     python -m prms_oracle.publish drb_2yr nhm             # pack and upload (needs gh)
 
 `generate` compiles `prms_src/<version>/` into `bin/` on first use, runs the
-model in `domains/drb_2yr/`, and writes `domains/drb_2yr/output/*.nc`.
+model in `domains/drb_2yr/`, and writes `domains/drb_2yr/output/*.nc`. Once
+the output directory is checked it holds exactly what the outputs asset
+packs -- the netCDFs, PRMS's `soltab_debug`, four of PRMS's csvs
+(`--remove-csvs` deletes the rest) and `.oracle_okey`, the key under which
+it is published (`domains/drb_2yr/.oracle_ikey` for the inputs) -- and every
+file in it is read-only; a rerun makes them writable again.
 `python -m prms_oracle.oracle_key --all` lists every domain x control.
 `python -m prms_oracle.compare <new_dir> <ref_dir>` compares two output
 directories variable by variable.

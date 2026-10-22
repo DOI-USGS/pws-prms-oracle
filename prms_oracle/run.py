@@ -7,6 +7,27 @@ import subprocess
 from .prms_file import ControlFile
 
 MAXDATALNLEN = "60000"
+READ_ONLY = 0o444
+WRITABLE = 0o644
+
+
+def protect(paths) -> None:
+    """generate write-protects an answer set once it is checked, so a
+    consumer writing through a symlink into it fails instead of racing."""
+    for path in paths:
+        pl.Path(path).chmod(READ_ONLY)
+
+
+def make_writable(path: pl.Path) -> None:
+    """A file, or every file under a directory; nothing if absent.
+    Windows will not unlink or overwrite a read-only file."""
+    path = pl.Path(path)
+    if path.is_dir():
+        for pp in path.rglob("*"):
+            if pp.is_file():
+                pp.chmod(WRITABLE)
+    elif path.exists():
+        path.chmod(WRITABLE)
 
 
 def run_model(exe: pl.Path, control: ControlFile, log: bool = False) -> None:
@@ -18,6 +39,7 @@ def run_model(exe: pl.Path, control: ControlFile, log: bool = False) -> None:
     workspace = control.path.parent
     output_dir = control.output_dir
     if output_dir.exists():
+        make_writable(output_dir)
         shutil.rmtree(output_dir)
     output_dir.mkdir(parents=True)
 

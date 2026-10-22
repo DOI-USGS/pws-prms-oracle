@@ -55,11 +55,13 @@ Two asset kinds per domain, so inputs are not duplicated across the
 control x platform outputs:
 
     inputs_<domain>_<ikey>.tar.gz
-        parameters, CBH netCDF, all *.control, *.data
-        ikey = sha256( domains/<domain>/** )
+        parameters, CBH netCDF, all *.control, *.data, .oracle_ikey
+        ikey = sha256( domains/<domain>/** minus run products )
 
     outputs_<domain>_<control>_<platform>_<okey>.tar.gz
-        output_<control>/*.nc
+        output_<control>/: the declared variables' *.nc, soltab_debug
+        (print_debug 5), hru_ppt/intcp_stor/potet/gwres_stor.csv
+        (PRMS's own csv, for pywatershed's csv reader), .oracle_okey
         okey = sha256( ikey,
                        prms_src/<version for this control>/**,
                        convert/**,

@@ -32,12 +32,15 @@ import subprocess
 import tarfile
 import tempfile
 
-from .convert import check_outputs
+from .convert import check_outputs, expected_files
 from .oracle_key import (
     GENERATED_CBH,
     GENERATED_PATTERNS,
+    IKEY_MARKER,
+    OKEY_MARKER,
     _excluded,
     asset_names,
+    inputs_key,
     makes_cbh,
 )
 from .prms_file import ControlFile
@@ -103,9 +106,22 @@ def ensure_release(domain: str) -> None:
         )
 
 
+def _check_marker(path: pl.Path, key: str) -> pl.Path:
+    """generate wrote the marker after check_outputs; a stale one would
+    pack a key that is not this tree's."""
+    if not path.exists():
+        raise FileNotFoundError(f"{path}: not written by generate")
+    if path.read_text().strip() != key:
+        raise ValueError(
+            f"{path} holds {path.read_text().strip()!r}, not {key}"
+        )
+    return path
+
+
 def pack_inputs(domain: str, dest: pl.Path) -> pl.Path:
     domain_dir = DOMAINS_DIR / domain
     generated = GENERATED_CBH if makes_cbh(domain_dir) else ()
+    marker = _check_marker(domain_dir / IKEY_MARKER, inputs_key(domain))
     with tarfile.open(dest, "w:gz") as tar:
         for path in sorted(domain_dir.rglob("*")):
             rel = path.relative_to(domain_dir)
@@ -114,6 +130,8 @@ def pack_inputs(domain: str, dest: pl.Path) -> pl.Path:
             if rel.name in generated:
                 continue
             tar.add(path, arcname=str(pl.Path(domain) / rel))
+        # excluded above (it is not part of its own key), packed last
+        tar.add(marker, arcname=str(pl.Path(domain) / marker.name))
     return dest
 
 
@@ -136,11 +154,15 @@ def pack_outputs(domain: str, control_name: str, dest: pl.Path) -> pl.Path:
             for name in GENERATED_CBH:
                 tar.add(domain_dir / name, arcname=str(pl.Path(domain) / name))
         else:
+            # the expected set, not a glob: nothing a consumer leaves in
+            # an output directory rides into an asset
             out = control.output_dir
             check_outputs(control, out)
-            for path in sorted(out.glob("*.nc")):
+            okey = asset_names(domain, control_name)["okey"]
+            _check_marker(out / OKEY_MARKER, okey)
+            for name in sorted(expected_files(control) | {OKEY_MARKER}):
                 tar.add(
-                    path, arcname=str(pl.Path(domain) / out.name / path.name)
+                    out / name, arcname=str(pl.Path(domain) / out.name / name)
                 )
     return dest
 

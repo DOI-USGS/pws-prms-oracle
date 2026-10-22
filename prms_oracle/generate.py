@@ -8,6 +8,11 @@ derived variables, which stay with the consumers). A control whose
 name contains ``make_cbh_only`` generates the domain's CBH netCDF files
 and converts nothing else; the other controls of such a domain require
 those files to exist.
+
+Once check_outputs passes, the keys are written beside the answers
+(``<domain>/.oracle_ikey``, ``<output dir>/.oracle_okey``) and every
+file an asset packs is made read-only; a rerun makes them writable
+again first.
 """
 
 import argparse
@@ -15,8 +20,16 @@ import pathlib as pl
 
 from . import build, publish, run
 from .cbh import cbh_to_netcdf
-from .convert import check_outputs, convert_csvs, convert_soltab
+from .convert import (
+    KEPT_CSVS,
+    check_outputs,
+    convert_csvs,
+    convert_soltab,
+    expected_files,
+    move_soltab_debug,
+)
 from .metadata import VariableTable, provenance_attrs
+from .oracle_key import IKEY_MARKER, OKEY_MARKER, asset_names
 from .prms_file import ControlFile, ParameterFile
 
 REPO_ROOT = pl.Path(__file__).parents[1]
@@ -40,6 +53,7 @@ def convert_cbh(control: ControlFile) -> None:
     nhm_ids = params.hru_ids()
     variables = VariableTable.for_control(control)
     for day_file, nc_file in zip(CBH_DAY_FILES, CBH_NC_FILES):
+        run.make_writable(domain_dir / nc_file)
         cbh_to_netcdf(
             domain_dir / day_file,
             domain_dir / nc_file,
@@ -50,6 +64,26 @@ def convert_cbh(control: ControlFile) -> None:
         print(f"wrote {domain_dir / nc_file}", flush=True)
     for name in CBH_DAY_UNUSED:
         (domain_dir / name).unlink(missing_ok=True)
+    run.protect(domain_dir / name for name in CBH_NC_FILES)
+
+
+def _write_marker(path: pl.Path, key: str) -> pl.Path:
+    run.make_writable(path)
+    path.write_text(key + "\n")
+    return path
+
+
+def write_markers(domain: str, control: ControlFile) -> list[pl.Path]:
+    """The ikey beside the inputs and, for a control with an output
+    directory, the okey beside its answers (oracle_key module docstring).
+    Every control of a domain rewrites the same ikey."""
+    names = asset_names(domain, control.path.stem)
+    written = [_write_marker(control.path.parent / IKEY_MARKER, names["ikey"])]
+    if "make_cbh_only" not in control.path.stem:
+        written.append(
+            _write_marker(control.output_dir / OKEY_MARKER, names["okey"])
+        )
+    return written
 
 
 def generate(
@@ -80,18 +114,26 @@ def generate(
 
     if makes_cbh:
         convert_cbh(control)
+        run.protect(write_markers(domain, control))
         return control
 
     written = convert_csvs(control, workers=workers)
     print(f"converted {len(written)} csv files -> {control.output_dir}")
     if control.writes_soltab:
+        move_soltab_debug(control)
         convert_soltab(control)
     else:
         print(f"{control.path.name}: print_debug is not 5, no solar tables")
     check_outputs(control)
     if remove_csvs:
         for csv in control.output_dir.glob("*.csv"):
-            csv.unlink()
+            if csv.name not in KEPT_CSVS:
+                csv.unlink()
+    markers = write_markers(domain, control)
+    run.protect(
+        [control.output_dir / name for name in expected_files(control)]
+        + markers
+    )
     return control
 
 

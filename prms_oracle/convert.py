@@ -6,6 +6,7 @@ with the consumers; PLAN.md "Pipeline").
 """
 
 import pathlib as pl
+import shutil
 from concurrent.futures import ProcessPoolExecutor
 
 from .csv_to_nc import csv_to_netcdf
@@ -27,6 +28,14 @@ RENAME_VARS = {
 # these keep the original-name file AND get a renamed copy
 COPY_VARS = {"hru_hortn_cascflow": "hru_horton_cascflow"}
 SKIP_CSVS = {"stats"}
+# PRMS csv kept beside the netCDF and packed: pywatershed tests its csv
+# reader against PRMS's own csv output (generate --remove-csvs deletes
+# the rest). Every control except make_cbh_only declares all four.
+KEPT_CSVS = ("hru_ppt.csv", "intcp_stor.csv", "potet.csv", "gwres_stor.csv")
+# PRMS writes its solar tables (print_debug 5) beside the control file as
+# soltab_debug / soltab_debug_5.2.1.1; generate moves the file into the
+# output directory under this one name and packs it.
+SOLTAB_DEBUG = "soltab_debug"
 
 
 def _convert_one(args):
@@ -79,16 +88,31 @@ def convert_csvs(
         return list(pool.map(_convert_one, jobs))
 
 
-def convert_soltab(control: ControlFile, output_dir: pl.Path | None = None):
+def move_soltab_debug(
+    control: ControlFile, output_dir: pl.Path | None = None
+) -> pl.Path | None:
+    """Move PRMS's soltab_debug[_5.2.1.1] from the domain directory to
+    ``<output_dir>/soltab_debug``; None when PRMS wrote none."""
     output_dir = output_dir or control.output_dir
-    domain_dir = control.path.parent
     debug_name = (
         "soltab_debug_5.2.1.1"
         if "5.2.1.1" in control.executable_desc
         else "soltab_debug"
     )
-    if (domain_dir / debug_name).exists():
-        tables = load_soltab_debug(domain_dir / debug_name)
+    src = control.path.parent / debug_name
+    if not src.exists():
+        return None
+    dest = output_dir / SOLTAB_DEBUG
+    dest.unlink(missing_ok=True)
+    shutil.move(src, dest)
+    return dest
+
+
+def convert_soltab(control: ControlFile, output_dir: pl.Path | None = None):
+    output_dir = output_dir or control.output_dir
+    domain_dir = control.path.parent
+    if (output_dir / SOLTAB_DEBUG).exists():
+        tables = load_soltab_debug(output_dir / SOLTAB_DEBUG)
     elif (domain_dir / "soltab_sunhrs.csv").exists():
         tables = load_soltab_csvs(domain_dir)
     else:
@@ -123,18 +147,27 @@ def expected_netcdfs(control: ControlFile) -> set[str]:
     return {f"{name}.nc" for name in names}
 
 
+def expected_files(control: ControlFile) -> set[str]:
+    """Everything an answer set holds besides its key marker: the
+    netCDFs, the kept csvs and, when PRMS wrote it, soltab_debug."""
+    names = expected_netcdfs(control) | set(KEPT_CSVS)
+    if control.writes_soltab:
+        names.add(SOLTAB_DEBUG)
+    return names
+
+
 def check_outputs(control: ControlFile, output_dir: pl.Path | None = None):
-    """Raise unless every expected netCDF file is in the output directory
-    (a missing file would otherwise publish silently)."""
+    """Raise unless every expected file is in the output directory (a
+    missing file would otherwise publish silently)."""
     output_dir = output_dir or control.output_dir
     missing = sorted(
         name
-        for name in expected_netcdfs(control)
+        for name in expected_files(control)
         if not (output_dir / name).exists()
     )
     if missing:
         raise FileNotFoundError(
-            f"{output_dir}: {len(missing)} expected netCDF files missing: "
+            f"{output_dir}: {len(missing)} expected files missing: "
             + ", ".join(missing)
         )
 
@@ -143,6 +176,7 @@ def convert_run(control_path: pl.Path, workers=None):
     control = ControlFile(control_path)
     written = convert_csvs(control, workers=workers)
     if control.writes_soltab:
+        move_soltab_debug(control)
         convert_soltab(control)
     check_outputs(control)
     return written
