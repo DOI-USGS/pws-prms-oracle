@@ -79,8 +79,52 @@ reproduces it.
 ## Consuming the answers
 
 Each domain has one release (tag = domain name) holding `inputs_*` and
-`outputs_*` assets and `manifest_<domain>.json`, the list of keys produced
-from the main branch. A consumer pins keys from that manifest.
+`outputs_*` assets and `manifest_<domain>.json`, the list of keys
+produced from the main branch. A consumer pins keys from that manifest.
+
+### From a release
+
+The repository is internal to DOI-USGS. Reading its release assets needs
+a GitHub token (a classic personal access token with the `repo` scope,
+SSO-authorized for the organization) and goes through the API:
+
+1. `GET https://api.github.com/repos/DOI-USGS/pws-prms-oracle/releases/tags/<domain>`
+   with `Authorization: Bearer <token>` lists the assets with their API
+   `url`s.
+2. `GET <asset url>` with `Accept: application/octet-stream` and the
+   token answers 302 to a signed storage URL.
+3. Follow the redirect **without** the token (the storage host rejects a
+   request carrying both). `curl -L` does this; Python's `urllib` does
+   not, so handle the redirect by hand.
+
+The anonymous URL `https://github.com/DOI-USGS/pws-prms-oracle/releases/download/<domain>/<asset>`
+returns 404 while the repository is internal.
+
+Pin the keys from `manifest_<domain>.json`:
+
+    gh release download <domain> -R DOI-USGS/pws-prms-oracle --pattern manifest_<domain>.json -O -
+
+A clone's `python -m prms_oracle.oracle_key --all` gives the same keys
+only at the commit CI published from.
+
+Reference implementation: pywatershed's `test_data/generate/oracle_fetch.py`
+with its pin file `autotest/prms_oracle.toml`.
+
+### From a local clone
+
+`output*/` is never committed. Generate each domain x control you need
+(see Usage; a compiler environment is required), then point the consumer
+at `domains/`. pywatershed reads it through `PWS_ORACLE_DIR`:
+
+    export PWS_ORACLE_DIR=/path/to/pws-prms-oracle/domains
+
+### What the consumer adds
+
+The oracle publishes PRMS output only. Derived answer variables
+(previous-timestep states, `*_change`, `through_rain`, `infil_hru`,
+`seg_lateral_inflow`, ...) are the consumer's job; pywatershed computes
+them in `test_data/generate/prms_diagnostic_variables.py` when it
+populates its `test_data/` from the oracle (PLAN.md, "Pipeline").
 
 ## Maintenance
 
