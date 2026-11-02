@@ -3,11 +3,11 @@ review Q2) and the double-precision build with single precision (Q8).
 
     python -m prms_oracle.released hru_1 nhm --report probes/q2_q8.md
 
-Builds four PRMS variants -- {release source, oracle source} x {single,
-double precision} -- runs the control with each into
+Builds four PRMS variants -- {release_g0 source, oracle source} x
+{single, double precision} -- runs the control with each into
 ``output_probe_<variant>/``, converts, and tabulates per-variable
 differences (``compare.diff_stats``) for the four comparisons in
-COMPARISONS. The release source is the USGS zip's ``src/`` with the
+COMPARISONS. The release_g0 source is the USGS zip's ``src/`` with the
 oracle's build files overlaid (BUILD_FILES) and its two csv writers
 (OUTPUT_FILES, FORMAT lines only: the release's ``F0.x`` / ``ES10.3``
 round to 2-5 digits, the oracle's ``G0`` writes every digit), so both
@@ -16,6 +16,15 @@ numbers, not of the output format. "Release" therefore means the
 released code compiled here with the lock's gfortran, not the shipped
 Linux binary. ``--report`` also writes ``overlay_<version>.patch``, the
 diff those two files add, next to the report.
+
+VARIANTS also names ``release_single`` / ``release_double``: the same
+zip ``src/`` with only the build (and portability) files overlaid, csv
+writers as released. They are not run by the probe; they are built for
+consumers that need PRMS unmodified in what it computes and writes
+(pws-prms-bench)::
+
+    python -c "from prms_oracle import released; \
+        released.build_variants('5.2.1', ['release_single'], portability=True)"
 
 Not run in CI and not part of any key (oracle_key.CONVERTER_EXCLUDE).
 The control's own ``output/`` is removed by each run, as a normal run
@@ -73,23 +82,30 @@ PORTABILITY_FILES = ("mmf/defs.h", "mmf/protos.h")
 #: overlay_patch checks they differ from the release in FORMAT lines only
 OUTPUT_FILES = ("prms/nhru_summary.f90", "prms/nsegment_summary.f90")
 
-#: variant -> (source tree, double precision)
+#: variant -> (source tree, double precision). Trees: "release" is the
+#: zip's src/ with BUILD_FILES (and PORTABILITY_FILES) overlaid, csv
+#: writers as released; "release_g0" adds OUTPUT_FILES; "oracle" is
+#: prms_src/<version>/
 VARIANTS = {
     "release_single": ("release", False),
     "release_double": ("release", True),
+    "release_g0_single": ("release_g0", False),
+    "release_g0_double": ("release_g0", True),
     "oracle_single": ("oracle", False),
     "oracle_double": ("oracle", True),
 }
-#: (title, ref variant, new variant)
+#: (title, ref variant, new variant); the g0 variants only, so both
+#: sides write G0 and every difference is in the computed value
 COMPARISONS = (
     (
-        "Q2: release single precision (as shipped) vs oracle double",
-        "release_single",
+        "Q2: release_g0 single precision (as shipped, G0 writers) vs "
+        "oracle double",
+        "release_g0_single",
         "oracle_double",
     ),
     (
-        "Q1 code changes alone: release double vs oracle double",
-        "release_double",
+        "Q1 code changes alone: release_g0 double vs oracle double",
+        "release_g0_double",
         "oracle_double",
     ),
     (
@@ -98,10 +114,14 @@ COMPARISONS = (
         "oracle_double",
     ),
     (
-        "precision alone in the released code, release single vs double",
-        "release_single",
-        "release_double",
+        "precision alone in the released code, release_g0 single vs double",
+        "release_g0_single",
+        "release_g0_double",
     ),
+)
+#: the variants the probe builds and runs
+PROBE_VARIANTS = tuple(
+    dict.fromkeys(vv for _, ref, new in COMPARISONS for vv in (ref, new))
 )
 
 
@@ -136,9 +156,11 @@ def fetch(version: str) -> pl.Path:
     raise FileNotFoundError(f"no src/ with prms/ and mmf/ in {extract_dir}")
 
 
-def overlay_files(portability: bool) -> tuple[str, ...]:
+def overlay_files(portability: bool, g0: bool) -> tuple[str, ...]:
     return (
-        BUILD_FILES + OUTPUT_FILES + (PORTABILITY_FILES if portability else ())
+        BUILD_FILES
+        + (PORTABILITY_FILES if portability else ())
+        + (OUTPUT_FILES if g0 else ())
     )
 
 
@@ -173,35 +195,57 @@ def overlay_patch(version: str) -> str:
     return "".join(out)
 
 
-def release_tree(version: str, portability: bool = False) -> pl.Path:
+def release_tree(
+    version: str, portability: bool = False, g0: bool = False
+) -> pl.Path:
     """A fresh copy of the release source with the oracle's files
     overlaid (overlay_files), rebuilt from the zip on every call so an
-    earlier call's overlay cannot linger."""
-    overlay_patch(version)  # the FORMAT-only guard
-    tree = RELEASED_DIR / build.SOURCES[version]
+    earlier call's overlay cannot linger. ``g0`` adds OUTPUT_FILES
+    (tree ``release_g0``); without it the csv writers are as released
+    (tree ``release``)."""
+    name = "release_g0" if g0 else "release"
+    if g0:
+        overlay_patch(version)  # the FORMAT-only guard
+    tree = RELEASED_DIR / f"{build.SOURCES[version]}_{name}"
     if tree.exists():
         shutil.rmtree(tree)
     shutil.copytree(fetch(version), tree)
     oracle = build.SRC_DIR / build.SOURCES[version]
-    for name in overlay_files(portability):
+    for name in overlay_files(portability, g0):
         shutil.copy(oracle / name, tree / name)
     return tree
 
 
 def build_variants(
-    version: str, force: bool = False, portability: bool = False
+    version: str,
+    variants=PROBE_VARIANTS,
+    force: bool = False,
+    portability: bool = False,
 ) -> dict[str, pl.Path]:
-    trees = {
-        "release": release_tree(version, portability),
-        "oracle": build.SRC_DIR / build.SOURCES[version],
-    }
+    """bin/ binaries for ``variants`` (VARIANTS keys), compiling the
+    missing ones (all of them with ``force``) from their trees."""
+    unknown = [vv for vv in variants if vv not in VARIANTS]
+    if unknown:
+        raise ValueError(
+            f"unknown variants {unknown}; VARIANTS: {list(VARIANTS)}"
+        )
+    trees = {}
     exes = {}
-    for variant, (tree, dbl) in VARIANTS.items():
+    for variant in variants:
+        tree, dbl = VARIANTS[variant]
         binary = build.BIN_DIR / (
             f"prms_{version}_{build.platform_tag()}_{variant}"
             f"{build.exe_suffix()}"
         )
         if force or not binary.exists():
+            if tree not in trees:
+                trees[tree] = (
+                    build.SRC_DIR / build.SOURCES[version]
+                    if tree == "oracle"
+                    else release_tree(
+                        version, portability, g0=tree == "release_g0"
+                    )
+                )
             build.compile_tree(trees[tree], binary, dbl=dbl)
         exes[variant] = binary
     return exes
@@ -216,11 +260,19 @@ def variant_attrs(
     version = build.source_for(control.executable_desc)
     tree, dbl = VARIANTS[variant]
     attrs = provenance_attrs(control)
-    if tree == "release":
+    if tree == "release_g0":
         attrs["model_source"] = (
             f"{RELEASES[version]} src/ with the oracle's "
-            f"{', '.join(overlay_files(portability))} overlaid "
+            f"{', '.join(overlay_files(portability, g0=True))} overlaid "
             f"(prms_src/released_comparison/overlay_{version}.patch)"
+        )
+    elif tree == "release":
+        attrs["model_source"] = (
+            f"{RELEASES[version]} src/ unmodified in what it computes "
+            f"and writes; the oracle's "
+            f"{', '.join(overlay_files(portability, g0=False))} overlaid "
+            "(build and portability only); csv writers as released, "
+            "F0.2-F0.5 / ES10.3 (2-5 decimals or 4 significant digits)"
         )
     if not dbl:
         attrs["model_build"] = attrs["model_build"].replace(
@@ -441,7 +493,8 @@ def report(
             f"Platform {build.platform_tag()}, gfortran "
             f"{build.gfortran_version()} (the lock's). Release source: "
             f"{RELEASES[version]} ``src/`` with the oracle's "
-            f"{', '.join(overlay_files(portability))} overlaid; the two "
+            f"{', '.join(overlay_files(portability, g0=True))} overlaid; "
+            "the two "
             "csv writers differ from the release's in FORMAT lines only "
             f"(overlay_{version}.patch), so both trees write G0, every "
             "digit, and every difference below is in the computed value. "
@@ -509,13 +562,16 @@ def main(argv=None):
         raise SystemExit(f"{control.path}: GSFLOW has no released source here")
     if args.no_run:
         dirs = {
-            vv: control.path.parent / f"output_probe_{vv}" for vv in VARIANTS
+            vv: control.path.parent / f"output_probe_{vv}"
+            for vv in PROBE_VARIANTS
         }
         missing = [str(dd) for dd in dirs.values() if not dd.is_dir()]
         if missing:
             raise SystemExit(f"--no-run but missing: {missing}")
     else:
-        exes = build_variants(version, args.force, args.portability)
+        exes = build_variants(
+            version, PROBE_VARIANTS, args.force, args.portability
+        )
         dirs = {
             variant: run_variant(
                 control, exe, variant, args.portability, args.workers

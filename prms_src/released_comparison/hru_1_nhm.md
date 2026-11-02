@@ -2,9 +2,9 @@
 
 Platform macos-arm64, gfortran 15.3.0 (the lock's). Release source: https://water.usgs.gov/water-resources/software/PRMS/prms_5.2.1_linux.zip ``src/`` with the oracle's Makefile, makelist, makelist_double_precision, mmf/Makefile, prms/Makefile, prms/nhru_summary.f90, prms/nsegment_summary.f90, mmf/defs.h, mmf/protos.h overlaid; the two csv writers differ from the release's in FORMAT lines only (overlay_5.2.1.patch), so both trees write G0, every digit, and every difference below is in the computed value. Each comparison: new against ref, over every element of every variable both runs produced; max rel is over elements where ref is nonzero; the two counts also require an absolute difference above 1e-06 times the variable's largest |ref| (about ten single-precision epsilons of its own scale), so values that are zero in both runs to within precision do not count. Rows sorted by the rel > 1 % count.
 
-## Q2: release single precision (as shipped) vs oracle double
+## Q2: release_g0 single precision (as shipped, G0 writers) vs oracle double
 
-ref `output_probe_release_single`, new `output_probe_oracle_double`: 27 of 110 variables identical.
+ref `output_probe_release_g0_single`, new `output_probe_oracle_double`: 27 of 110 variables identical.
 
 | variable | differing / compared | max abs | ref there | max rel | rel > 0.1 % | rel > 1 % |
 |---|---|---|---|---|---|---|
@@ -92,7 +92,7 @@ ref `output_probe_release_single`, new `output_probe_oracle_double`: 27 of 110 v
 | tminf | 14766 / 14975 | 7.100e-06 | 64.3392 | 2.036e-05 | 0 | 0 |
 | unused_potet | 14975 / 14975 | 1.440e-05 | 0.165133 | 3.092e-04 | 0 | 0 |
 
-### Where it starts: Q2: release single precision (as shipped) vs oracle double
+### Where it starts: Q2: release_g0 single precision (as shipped, G0 writers) vs oracle double
 
 1 of 1 HRUs diverge beyond 1 % (same absolute floor as the tables); first day index min 82, median 82, max 82.
 
@@ -108,9 +108,9 @@ Variables jumping together on an HRU's first day (top 15), with one example HRU 
 |---|---|---|
 | albedo (snowcomp), contrib_fraction (srunoff), hru_sroffp (srunoff), pk_den (snowcomp), pst (snowcomp) | 1 | 2, 1979-03-24 |
 
-## Q1 code changes alone: release double vs oracle double
+## Q1 code changes alone: release_g0 double vs oracle double
 
-ref `output_probe_release_double`, new `output_probe_oracle_double`: 45 of 110 variables identical.
+ref `output_probe_release_g0_double`, new `output_probe_oracle_double`: 45 of 110 variables identical.
 
 | variable | differing / compared | max abs | ref there | max rel | rel > 0.1 % | rel > 1 % |
 |---|---|---|---|---|---|---|
@@ -180,7 +180,7 @@ ref `output_probe_release_double`, new `output_probe_oracle_double`: 45 of 110 v
 | tcal | 1 / 14975 | 6.308e+02 | 0 | 0.000e+00 | 0 | 0 |
 | unused_potet | 1670 / 14975 | 4.961e-08 | 0.104028 | 4.769e-07 | 0 | 0 |
 
-### Where it starts: Q1 code changes alone: release double vs oracle double
+### Where it starts: Q1 code changes alone: release_g0 double vs oracle double
 
 1 of 1 HRUs diverge beyond 1 % (same absolute floor as the tables); first day index min 3642, median 3642, max 3642.
 
@@ -302,9 +302,9 @@ Variables jumping together on an HRU's first day (top 15), with one example HRU 
 |---|---|---|
 | albedo (snowcomp), contrib_fraction (srunoff), hru_sroffp (srunoff), pk_den (snowcomp), pst (snowcomp) | 1 | 2, 1979-03-24 |
 
-## precision alone in the released code, release single vs double
+## precision alone in the released code, release_g0 single vs double
 
-ref `output_probe_release_single`, new `output_probe_release_double`: 26 of 110 variables identical.
+ref `output_probe_release_g0_single`, new `output_probe_release_g0_double`: 26 of 110 variables identical.
 
 | variable | differing / compared | max abs | ref there | max rel | rel > 0.1 % | rel > 1 % |
 |---|---|---|---|---|---|---|
@@ -393,7 +393,7 @@ ref `output_probe_release_single`, new `output_probe_release_double`: 26 of 110 
 | tminf | 14766 / 14975 | 7.100e-06 | 64.3392 | 2.036e-05 | 0 | 0 |
 | unused_potet | 14975 / 14975 | 1.444e-05 | 0.165133 | 3.092e-04 | 0 | 0 |
 
-### Where it starts: precision alone in the released code, release single vs double
+### Where it starts: precision alone in the released code, release_g0 single vs double
 
 1 of 1 HRUs diverge beyond 1 % (same absolute floor as the tables); first day index min 82, median 82, max 82.
 

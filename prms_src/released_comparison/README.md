@@ -13,7 +13,11 @@ answers are from a double-precision build").
 Files:
 
 - `hru_1_nhm.md`, `drb_2yr_nhm.md` -- the generated reports, one per
-  domain, unedited output of `prms_oracle.released` (below).
+  domain, output of `prms_oracle.released` (below). Generated when the
+  two release variants were named `release_single` / `release_double`;
+  the names were substituted in the headings and `ref`/`new` lines when
+  they became `release_g0_*` (Nov 2026). The binaries and numbers are
+  unchanged.
 - `overlay_5.2.1.patch` -- the one source change the release build
   carries (the csv writers' FORMAT lines, below), written by the same
   run; the release source itself is not kept.
@@ -26,12 +30,20 @@ four PRMS binaries and runs the control with each:
 
 | variant | source | precision |
 |---|---|---|
-| `release_single` | USGS `prms_5.2.1_linux.zip`, `src/` (what USGS ships) | single |
-| `release_double` | same | double (`DBL_PREC=true`) |
+| `release_g0_single` | USGS `prms_5.2.1_linux.zip`, `src/` (what USGS ships), csv writers `G0` (below) | single |
+| `release_g0_double` | same | double (`DBL_PREC=true`) |
 | `oracle_single` | `prms_src/prms5.2.1/` (the oracle's, with the local changes) | single |
 | `oracle_double` | same -- **the oracle's answers** | double |
 
-The release source gets the oracle's build files overlaid (`Makefile`,
+`released.VARIANTS` also names `release_single` and `release_double`:
+the zip's `src/` with only the build and portability files overlaid,
+csv writers as released (`F0.2`-`F0.5` / `ES10.3`). The probe neither
+runs nor compares them -- their output rounding would count as a
+difference -- they are built on request for consumers that need PRMS
+unmodified in what it computes and writes (pws-prms-bench; see
+Reproducing).
+
+The `release_g0` source gets the oracle's build files overlaid (`Makefile`,
 `makelist`, `makelist_double_precision`, `mmf/Makefile`,
 `prms/Makefile`, and with `--portability` the `mmf/defs.h` /
 `mmf/protos.h` `ftnlen int -> long` change, without which the release
@@ -54,10 +66,10 @@ four runs are compared pairwise:
 
 | comparison | isolates |
 |---|---|
-| `release_single` vs `oracle_double` | everything: the oracle's answers against PRMS as shipped (Q2) |
-| `release_double` vs `oracle_double` | the code changes alone, same precision |
+| `release_g0_single` vs `oracle_double` | everything: the oracle's answers against PRMS as shipped (Q2) |
+| `release_g0_double` vs `oracle_double` | the code changes alone, same precision |
 | `oracle_single` vs `oracle_double` | precision alone, same code (Q8) |
-| `release_single` vs `release_double` | precision alone in the released code |
+| `release_g0_single` vs `release_g0_double` | precision alone in the released code |
 
 For every variable the report gives the number of elements differing, the
 largest absolute and relative difference, and how many elements differ by
@@ -121,7 +133,7 @@ day moves that day's melt and runoff by 100 %, then recharge,
 groundwater and streamflow by less for weeks.
 
 **The code changes alone are an order smaller in streamflow and act
-through the same edge.** `release_double` vs `oracle_double` on drb_2yr:
+through the same edge.** `release_g0_double` vs `oracle_double` on drb_2yr:
 `seg_outflow` above 0.1 % on 686 segment-days, above 1 % on 74 (largest
 59 of 5265 cfs; largest relative 19 %); `gwres_in` above 1 % on 163
 HRU-days, `snowmelt` on 26, `sroff` on 50. "Where it starts": 38 HRUs,
@@ -135,7 +147,7 @@ deliberate move of this same threshold to where pywatershed puts it. On
 hru_1 the code changes first show on day 3642 (1988-12-21, `freeh2o`),
 and `seg_outflow` never differs by more than 1 %.
 
-**Against PRMS as shipped** (`release_single` vs `oracle_double`): the
+**Against PRMS as shipped** (`release_g0_single` vs `oracle_double`): the
 sum of the two, dominated by precision -- `seg_outflow` above 1 % on
 6549 segment-days (2.0 %), largest 8.4x; "where it starts" 76 HRUs, 71
 `snowcomp` first. A user comparing the oracle's (or pywatershed's)
@@ -177,7 +189,13 @@ gitignored), runs the control four times into
 report and `overlay_5.2.1.patch`. The release tree is rebuilt from the
 zip on every run, so no overlay outlives the run that made it. `--no-run`
 reuses the four output directories and only reports;
-`--force` rebuilds the binaries. The HRU-level search is
+`--force` rebuilds the binaries. The unmodified build, for consumers
+that need the csv writers as released:
+
+    python -c "from prms_oracle import released; released.build_variants('5.2.1', ['release_single'], portability=True)"
+
+writes `bin/prms_5.2.1_<platform>_release_single` (`'release_double'`
+for the double-precision build of the same tree). The HRU-level search is
 `prms_oracle.released.first_divergence`; the per-variable statistics are
 `prms_oracle.compare.diff_stats`. Neither is part of any artifact key
 (`oracle_key.CONVERTER_EXCLUDE`).

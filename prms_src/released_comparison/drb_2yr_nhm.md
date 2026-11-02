@@ -2,9 +2,9 @@
 
 Platform macos-arm64, gfortran 15.3.0 (the lock's). Release source: https://water.usgs.gov/water-resources/software/PRMS/prms_5.2.1_linux.zip ``src/`` with the oracle's Makefile, makelist, makelist_double_precision, mmf/Makefile, prms/Makefile, prms/nhru_summary.f90, prms/nsegment_summary.f90, mmf/defs.h, mmf/protos.h overlaid; the two csv writers differ from the release's in FORMAT lines only (overlay_5.2.1.patch), so both trees write G0, every digit, and every difference below is in the computed value. Each comparison: new against ref, over every element of every variable both runs produced; max rel is over elements where ref is nonzero; the two counts also require an absolute difference above 1e-06 times the variable's largest |ref| (about ten single-precision epsilons of its own scale), so values that are zero in both runs to within precision do not count. Rows sorted by the rel > 1 % count.
 
-## Q2: release single precision (as shipped) vs oracle double
+## Q2: release_g0 single precision (as shipped, G0 writers) vs oracle double
 
-ref `output_probe_release_single`, new `output_probe_oracle_double`: 18 of 112 variables identical.
+ref `output_probe_release_g0_single`, new `output_probe_oracle_double`: 18 of 112 variables identical.
 
 | variable | differing / compared | max abs | ref there | max rel | rel > 0.1 % | rel > 1 % |
 |---|---|---|---|---|---|---|
@@ -103,7 +103,7 @@ ref `output_probe_release_single`, new `output_probe_oracle_double`: 18 of 112 v
 | tminc | 558436 / 559215 | 5.611e-06 | 23.4364 | 2.632e-02 | 0 | 0 |
 | tminf | 544418 / 559215 | 7.600e-06 | 71.3425 | 7.073e-05 | 0 | 0 |
 
-### Where it starts: Q2: release single precision (as shipped) vs oracle double
+### Where it starts: Q2: release_g0 single precision (as shipped, G0 writers) vs oracle double
 
 76 of 765 HRUs diverge beyond 1 % (same absolute floor as the tables); first day index min 13, median 89, max 466.
 
@@ -135,9 +135,9 @@ Variables jumping together on an HRU's first day (top 15), with one example HRU 
 | albedo (snowcomp), pk_den (snowcomp), potet_lower (soilzone), pst (snowcomp) | 1 | 5493, 1979-03-17 |
 | freeh2o (snowcomp) | 1 | 5596, 1979-01-14 |
 
-## Q1 code changes alone: release double vs oracle double
+## Q1 code changes alone: release_g0 double vs oracle double
 
-ref `output_probe_release_double`, new `output_probe_oracle_double`: 35 of 112 variables identical.
+ref `output_probe_release_g0_double`, new `output_probe_oracle_double`: 35 of 112 variables identical.
 
 | variable | differing / compared | max abs | ref there | max rel | rel > 0.1 % | rel > 1 % |
 |---|---|---|---|---|---|---|
@@ -219,7 +219,7 @@ ref `output_probe_release_double`, new `output_probe_oracle_double`: 35 of 112 v
 | pptmix_nopack | 19 / 559215 | 1.000e+00 | 0 | 0.000e+00 | 0 | 0 |
 | snow_evap | 86 / 559215 | 1.118e-07 | 1.11811e-07 | 1.000e+00 | 0 | 0 |
 
-### Where it starts: Q1 code changes alone: release double vs oracle double
+### Where it starts: Q1 code changes alone: release_g0 double vs oracle double
 
 38 of 765 HRUs diverge beyond 1 % (same absolute floor as the tables); first day index min 13, median 116, max 235.
 
@@ -384,9 +384,9 @@ Variables jumping together on an HRU's first day (top 15), with one example HRU 
 | albedo (snowcomp), cap_infil_tot (soilzone), cap_waterin (soilzone), contrib_fraction (srunoff), dprst_insroff_hru (srunoff), gwres_flow (gwflow), gwres_in (gwflow), gwres_stor (gwflow), hru_lateral_flow (gwflow), hru_outflow (routing), hru_sroffp (srunoff), hru_storage (basin), hru_streamflow_out (gwflow), infil (srunoff), pk_den (snowcomp), pst (snowcomp), recharge (soilzone), soil_to_gw (soilzone), sroff (srunoff) | 1 | 5623, 1979-03-11 |
 | albedo (snowcomp), cap_infil_tot (soilzone), cap_waterin (soilzone), contrib_fraction (srunoff), dprst_insroff_hru (srunoff), dprst_seep_hru (srunoff), dprst_stor_hru (srunoff), dprst_vol_frac (srunoff), dprst_vol_open (srunoff), dprst_vol_open_frac (srunoff), gwres_in (gwflow), hru_lateral_flow (gwflow), hru_outflow (routing), hru_sroffp (srunoff), hru_streamflow_out (gwflow), imperv_stor (srunoff), infil (srunoff), pk_den (snowcomp), pst (snowcomp), recharge (soilzone), snowcov_area (snowcomp), soil_moist (soilzone), soil_moist_tot (soilzone), soil_rechr (soilzone), sroff (srunoff) | 1 | 5629, 1979-03-10 |
 
-## precision alone in the released code, release single vs double
+## precision alone in the released code, release_g0 single vs double
 
-ref `output_probe_release_single`, new `output_probe_release_double`: 18 of 112 variables identical.
+ref `output_probe_release_g0_single`, new `output_probe_release_g0_double`: 18 of 112 variables identical.
 
 | variable | differing / compared | max abs | ref there | max rel | rel > 0.1 % | rel > 1 % |
 |---|---|---|---|---|---|---|
@@ -485,7 +485,7 @@ ref `output_probe_release_single`, new `output_probe_release_double`: 18 of 112 
 | tminc | 558436 / 559215 | 5.611e-06 | 23.4364 | 2.632e-02 | 0 | 0 |
 | tminf | 544418 / 559215 | 7.600e-06 | 71.3425 | 7.073e-05 | 0 | 0 |
 
-### Where it starts: precision alone in the released code, release single vs double
+### Where it starts: precision alone in the released code, release_g0 single vs double
 
 76 of 765 HRUs diverge beyond 1 % (same absolute floor as the tables); first day index min 34, median 92, max 466.
 
