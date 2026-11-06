@@ -20,7 +20,7 @@ never committed.
 
 | Input class | Files | Source | Processing |
 |---|---|---|---|
-| NHM parameters | `hru_1`, `drb_2yr`, `ucb_2yr`: `myparam*.param` | USGS National Hydrologic Model parameter database v1.1 (gridMET CONUS); the paramdb commit is on line 2 of each file | extracted with Bandit, the USGS-internal NHM model-extraction tool |
+| NHM parameters | `hru_1`, `drb_2yr`, `ucb_2yr`: `myparam*.param` | USGS National Hydrologic Model (Regan and others, 2018, https://doi.org/10.3133/tm6B9) parameter database v1.1 (gridMET CONUS); the paramdb commit is on line 2 of each file | extracted with Bandit, the USGS-internal NHM model-extraction tool |
 | NHM CBH forcing | same domains: `prcp.cbh`, `tmax.cbh`, `tmin.cbh`, `rhavg.cbh` | NHM climate-by-HRU forcing derived from gridMET (Abatzoglou, 2013, https://doi.org/10.1002/joc.3413) | Bandit (file header "Written by Bandit") |
 | Streamflow observations | `sf_data`, `drb_2yr/drb_2yr_gage_poi_obs.nc` | USGS National Water Information System | Bandit; `.nc` by pywatershed |
 | `fgr_ag_2yr` parameters | `myparam.param`, `dyn_ag_frac.param`, `fall_frost.dyn`, `ag_frac_static.nc` | USGS-internal NHM extraction | pyPRMS (file header), with tools in pywatershed |

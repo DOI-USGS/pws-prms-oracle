@@ -12,7 +12,8 @@ inputs). Runs from any branch publish; only main-branch runs record
 their keys, each job in its own fragment
 ``manifest_<domain>_<control>_<platform>.json`` (no concurrent writers
 per name), and a single job after the matrix merges the fragments into
-``manifest_<domain>.json`` -- the record of keys consumers may pin
+``manifest_<domain>.json`` -- the record of keys consumers may pin,
+with ``commits``: key -> the commit (GITHUB_SHA) that published it
 (README.md "Adding or changing answers").
 
 Pruning: ``--prune-orphans`` deletes inputs/outputs assets the manifest
@@ -211,6 +212,9 @@ def _upload_fragment(domain: str, names: dict, tmp: pl.Path) -> None:
             ]
         },
     }
+    commit = os.environ.get("GITHUB_SHA")
+    if commit:
+        fragment["commits"] = {names["ikey"]: commit, names["okey"]: commit}
     path = tmp / name
     path.write_text(json.dumps(fragment, indent=1, sort_keys=True) + "\n")
     _gh("release", "upload", domain, str(path), "--clobber")
@@ -228,6 +232,7 @@ def merge_manifest(domain: str) -> dict:
     with tempfile.TemporaryDirectory() as tmp:
         tmp = pl.Path(tmp)
         manifest = _manifest(domain, tmp) or {"inputs": {}, "outputs": {}}
+        manifest.setdefault("commits", {})
         for name in fragments:
             _gh(
                 "release",
@@ -319,6 +324,14 @@ def prune_superseded(
         _delete_assets(domain, sorted(doomed), dry_run)
         if not dry_run:
             manifest.update(kept)
+            live = set(kept["inputs"]) | {
+                key.split("/")[-1] for key in kept["outputs"]
+            }
+            manifest["commits"] = {
+                key: sha
+                for key, sha in manifest.get("commits", {}).items()
+                if key in live
+            }
             _upload_manifest(domain, manifest, tmp)
     return doomed
 
