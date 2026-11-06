@@ -96,9 +96,9 @@ this software (for that see Citation). In contrast to the local oracle, old keys
 When the repository is pushed to GitHub, a GitHub Actions workflow publishes inputs and outputs (answers) release assets with the corresponding keys in the name. Here are some example release asset names, for the `drb_2yr` domain and its `nhm` control:
 
     inputs_drb_2yr_19f6e77bb6f4b748.tar.gz
-    outputs_drb_2yr_nhm_linux-x86_64_db45d990c56696b2.tar.gz
+    outputs_drb_2yr_nhm_linux-x86_64_33049a7057077ffd.tar.gz
     outputs_drb_2yr_nhm_macos-arm64_db45d990c56696b2.tar.gz
-    outputs_drb_2yr_nhm_windows-x86_64_db45d990c56696b2.tar.gz
+    outputs_drb_2yr_nhm_windows-x86_64_4fc813b918856b7c.tar.gz
 
 following the pattern
 
@@ -133,7 +133,9 @@ something new from PRMS -- an output variable added to a control, a
    workflow runs on every pushed branch and uploads the new assets to
    the domain's GitHub release (though the keys reach the manifest only when the workflow runs on main). Asset names are keys, so publishing from a branch is safe: upon merge, main computes the same key, finds the asset present and adds the keys to the manifest. The new keys can be obtained locally by running
    `python -m prms_oracle.oracle_key <domain> <control>` at that commit
-   (the same on every platform). The GitHub Actions log of the run also prints `uploaded: <asset>` for each asset.
+   (`--toml` prints all of them, every platform, as a pin file). The
+   GitHub Actions log of the run prints `uploaded: <asset>` for each
+   asset on each platform.
 2. Branch on the consumer and pin the keys obtained above; its own workflow fetches them, so
    the feature is tested end to end before the oracle branch merges.
 3. Merge the oracle branch first. A consumer's main should pin only keys
@@ -230,6 +232,11 @@ Additional commands at a more granular level:
     python -m prms_oracle.generate drb_2yr nhm
     python -m prms_oracle.oracle_key drb_2yr nhm          # its asset names and keys
     python -m prms_oracle.oracle_key --all                # every (domain, control)
+    python -m prms_oracle.oracle_key --toml               # a consumer's pin file, every platform
+
+The okey hashes the platform tag and its lock file, both in the tree,
+so a clone computes every platform's keys: `--toml` prints pywatershed's
+`autotest/prms_oracle.toml` for the current tree.
 
 A local user normally never runs `publish` but we comment on it here for completeness. Publishing is the workflow's job and only happens in GitHub Actions (`.github/workflows/oracle.yaml`): for every `(domain, control)` on Linux, macOS and Windows it runs
 
