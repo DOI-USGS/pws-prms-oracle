@@ -2,7 +2,7 @@
 
 Replaces pywatershed ``test_data/generate/convert_prms_output_to_nc.py``
 + ``prms_convert_to_netcdf.py`` minus the derived variables (those stay
-with the consumers; PLAN.md "Pipeline").
+with the consumers; README.md "What the consumer adds").
 """
 
 import pathlib as pl

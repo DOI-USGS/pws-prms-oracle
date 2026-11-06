@@ -62,3 +62,17 @@ paths both carry the line.
 
 **To do:** open a pywatershed issue; apply here; add the `Pk_ice +
 Freeh2o` invariant to the oracle's checks or to pywatershed's Budget.
+
+## Open questions (no rekey)
+
+Carried over from the retired `PLAN.md`:
+
+- When/whether DOI-USGS/pws-prms-oracle can be promoted to public; it
+  removes the fork-PR limitation (consumer domain jobs skip without
+  `PRMS_ORACLE_TOKEN`).
+- Cleanup of superseded keys: never, or after N newer keys
+  (`publish --prune-superseded --keep N`).
+- Asset sizes for reference (zlib-4 netCDF, uncompressed tar):
+  drb_2yr/output 345 MB, ucb_2yr/output 1.6 GB per control (the only
+  one near GitHub's 2 GB per-file cap; split by variable group if it
+  crosses), fgr output_analysis 245 MB.

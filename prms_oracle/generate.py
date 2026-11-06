@@ -1,7 +1,7 @@
 """Build -> run -> convert for one domain x control.
 
     python -m prms_oracle.generate drb_2yr nhm [--workers N] [--log]
-                                               [--remove-csvs]
+                                               [--remove-csvs] [--force]
 
 Replaces pywatershed's ``autotest/generate_test_data.py`` (minus the
 derived variables, which stay with the consumers). A control whose
@@ -10,9 +10,14 @@ and converts nothing else; the other controls of such a domain require
 those files to exist.
 
 Once check_outputs passes, the keys are written beside the answers
-(``<domain>/.oracle_ikey``, ``<output dir>/.oracle_okey``) and every
-file an asset packs is made read-only; a rerun makes them writable
-again first.
+(``<domain>/.oracle_ikey``, ``<output dir>/.oracle_okey``; for a
+make_cbh_only control ``<domain>/.oracle_okey``, beside the CBH netCDFs)
+and every file an asset packs is made read-only; a rerun makes them
+writable again first.
+
+A control whose okey marker already holds this tree's okey, with every
+file the asset packs present, is up to date and is not rerun (``--force``
+reruns it); ``--remove-csvs`` still applies.
 """
 
 import argparse
@@ -29,7 +34,7 @@ from .convert import (
     move_soltab_debug,
 )
 from .metadata import VariableTable, provenance_attrs
-from .oracle_key import IKEY_MARKER, OKEY_MARKER, asset_names
+from .oracle_key import GENERATED_CBH, IKEY_MARKER, OKEY_MARKER, asset_names
 from .prms_file import ControlFile, ParameterFile
 
 REPO_ROOT = pl.Path(__file__).parents[1]
@@ -73,17 +78,45 @@ def _write_marker(path: pl.Path, key: str) -> pl.Path:
     return path
 
 
+def _okey_marker(control: ControlFile) -> pl.Path:
+    """Beside the control's answers: its output directory, or the domain
+    directory for a make_cbh_only control (its answers are the CBH)."""
+    if "make_cbh_only" in control.path.stem:
+        return control.path.parent / OKEY_MARKER
+    return control.output_dir / OKEY_MARKER
+
+
+def answer_files(control: ControlFile) -> list[pl.Path]:
+    if "make_cbh_only" in control.path.stem:
+        return [control.path.parent / name for name in GENERATED_CBH]
+    return [control.output_dir / name for name in expected_files(control)]
+
+
 def write_markers(domain: str, control: ControlFile) -> list[pl.Path]:
-    """The ikey beside the inputs and, for a control with an output
-    directory, the okey beside its answers (oracle_key module docstring).
-    Every control of a domain rewrites the same ikey."""
+    """The ikey beside the inputs and the okey beside the answers
+    (oracle_key module docstring). Every control of a domain rewrites
+    the same ikey."""
     names = asset_names(domain, control.path.stem)
-    written = [_write_marker(control.path.parent / IKEY_MARKER, names["ikey"])]
-    if "make_cbh_only" not in control.path.stem:
-        written.append(
-            _write_marker(control.output_dir / OKEY_MARKER, names["okey"])
-        )
-    return written
+    return [
+        _write_marker(control.path.parent / IKEY_MARKER, names["ikey"]),
+        _write_marker(_okey_marker(control), names["okey"]),
+    ]
+
+
+def up_to_date(control: ControlFile, okey: str) -> bool:
+    """The okey marker holds this tree's okey and every file the asset
+    packs is present: generate wrote the marker last, after
+    check_outputs, so the answers are complete for that key."""
+    marker = _okey_marker(control)
+    if not marker.exists() or marker.read_text().strip() != okey:
+        return False
+    return all(path.exists() for path in answer_files(control))
+
+
+def remove_extra_csvs(control: ControlFile) -> None:
+    for csv in control.output_dir.glob("*.csv"):
+        if csv.name not in KEPT_CSVS:
+            csv.unlink()
 
 
 def generate(
@@ -92,10 +125,17 @@ def generate(
     workers: int | None = None,
     log: bool = False,
     remove_csvs: bool = False,
+    force: bool = False,
 ) -> ControlFile:
     control = ControlFile(control_path(domain, control_name))
     domain_dir = control.path.parent
     makes_cbh = "make_cbh_only" in control.path.stem
+    okey = asset_names(domain, control_name)["okey"]
+    if not force and up_to_date(control, okey):
+        print(f"{domain} {control_name}: okey {okey} present; not regenerated")
+        if remove_csvs and not makes_cbh:
+            remove_extra_csvs(control)
+        return control
     cbh_controls = sorted(domain_dir.glob("*make_cbh_only*.control"))
     if not makes_cbh and cbh_controls:
         missing = [ff for ff in CBH_NC_FILES if not (domain_dir / ff).exists()]
@@ -126,14 +166,8 @@ def generate(
         print(f"{control.path.name}: print_debug is not 5, no solar tables")
     check_outputs(control)
     if remove_csvs:
-        for csv in control.output_dir.glob("*.csv"):
-            if csv.name not in KEPT_CSVS:
-                csv.unlink()
-    markers = write_markers(domain, control)
-    run.protect(
-        [control.output_dir / name for name in expected_files(control)]
-        + markers
-    )
+        remove_extra_csvs(control)
+    run.protect(answer_files(control) + write_markers(domain, control))
     return control
 
 
@@ -144,9 +178,17 @@ def main(argv=None):
     parser.add_argument("--workers", type=int, default=None)
     parser.add_argument("--log", action="store_true", help="keep model stdout")
     parser.add_argument("--remove-csvs", action="store_true")
+    parser.add_argument(
+        "--force", action="store_true", help="rerun an up-to-date control"
+    )
     args = parser.parse_args(argv)
     generate(
-        args.domain, args.control, args.workers, args.log, args.remove_csvs
+        args.domain,
+        args.control,
+        args.workers,
+        args.log,
+        args.remove_csvs,
+        args.force,
     )
 
 

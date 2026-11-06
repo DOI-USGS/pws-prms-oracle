@@ -1,12 +1,14 @@
 """Compare two directories of converted answer files variable by variable.
 
     python -m prms_oracle.compare domains/drb_2yr/output \
-        ../pywatershed/test_data/drb_2yr/output
+        <unpacked asset>/drb_2yr/output
 
-Exact on values, dtype, coordinates, chunking, units/type/fill; the
-known pywatershed-side differences are tolerated (see
-tests/test_convert_identity.py). Used by that test and for checking a
-freshly generated run against pywatershed's files.
+Exact on values, dtype, coordinates, chunking, units/type/fill. The
+reference may also be a file pywatershed converted itself (its port-era
+test_data): those known differences -- float32 where its yaml lacked
+the variable, nhm_id where the declaration says nsegment, ``dims``
+normalized to nhru, tuple-valued ``dims`` on the soltab tables -- are
+tolerated.
 """
 
 import argparse
@@ -65,6 +67,8 @@ def compare_variable(name: str, ref: nc4.Dataset, new: nc4.Dataset) -> None:
                 # soltab tables: pywatershed wrote its yaml tuple
                 # ('ndoy', 'nhru'); the oracle writes "ndays,nhru"
                 continue
+            # both sides: the reference may be the oracle's own output
+            ref_att = HRU_DIMS.get(ref_att, ref_att)
             new_att = HRU_DIMS.get(new_att, new_att)
         if att == "_FillValue" and rv.dtype != nv.dtype:
             continue
@@ -144,13 +148,13 @@ def compare_dirs(ref_dir: pl.Path, new_dir: pl.Path) -> dict[str, list[str]]:
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("new_dir", type=pl.Path, help="oracle output dir")
-    parser.add_argument("ref_dir", type=pl.Path, help="pywatershed output dir")
+    parser.add_argument("new_dir", type=pl.Path, help="output dir to check")
+    parser.add_argument("ref_dir", type=pl.Path, help="reference output dir")
     args = parser.parse_args(argv)
     report = compare_dirs(args.ref_dir, args.new_dir)
     print(f"identical: {len(report['identical'])}")
-    print(f"only in pywatershed (derived): {report['only_in_ref']}")
-    print(f"only in oracle: {report['only_in_new']}")
+    print(f"only in reference: {report['only_in_ref']}")
+    print(f"only in new: {report['only_in_new']}")
     print(f"different: {len(report['different'])}")
     for line in report["different"]:
         print("  ", line)

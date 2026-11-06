@@ -4,7 +4,7 @@ produce, and a key. Guards control and name-map edits; runs no model."""
 
 import pytest
 
-from prms_oracle import build, metadata, oracle_key
+from prms_oracle import build, generate, metadata, oracle_key
 from prms_oracle.convert import expected_netcdfs
 from prms_oracle.prms_file import ControlFile
 from prms_oracle.soltab import VARIABLES as SOLTAB_VARIABLES
@@ -39,7 +39,11 @@ def test_provenance_attrs(domain, stem):
 def test_expected_outputs(domain, stem):
     control = _control(domain, stem)
     if "make_cbh_only" in stem:
-        pytest.skip("writes CBH, not answer files")
+        # its answers are the domain's CBH netCDFs, not an output directory
+        files = generate.answer_files(control)
+        assert {pp.name for pp in files} == set(oracle_key.GENERATED_CBH)
+        assert {pp.parent for pp in files} == {control.path.parent}
+        return
     expected = expected_netcdfs(control)
     assert len(expected) >= len(control.nhru_out_vars) > 0
     tables = {f"{vv}.nc" for vv in SOLTAB_VARIABLES}

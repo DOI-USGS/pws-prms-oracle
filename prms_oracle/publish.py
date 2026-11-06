@@ -13,7 +13,7 @@ their keys, each job in its own fragment
 ``manifest_<domain>_<control>_<platform>.json`` (no concurrent writers
 per name), and a single job after the matrix merges the fragments into
 ``manifest_<domain>.json`` -- the record of keys consumers may pin
-(PLAN.md "Updating the oracle").
+(README.md "Adding or changing answers").
 
 Pruning: ``--prune-orphans`` deletes inputs/outputs assets the manifest
 does not list (branch runs' keys) once they are a week old;
@@ -102,7 +102,7 @@ def ensure_release(domain: str) -> None:
             f"{domain} answers",
             "--notes",
             f"PRMS/GSFLOW inputs and converted outputs for {domain}; "
-            "assets are content-keyed (see PLAN.md).",
+            "assets are content-keyed (see README.md).",
         )
 
 
@@ -151,7 +151,9 @@ def pack_outputs(domain: str, control_name: str, dest: pl.Path) -> pl.Path:
     domain_dir = control.path.parent
     with tarfile.open(dest, "w:gz") as tar:
         if "make_cbh_only" in control_name:
-            for name in GENERATED_CBH:
+            okey = asset_names(domain, control_name)["okey"]
+            _check_marker(domain_dir / OKEY_MARKER, okey)
+            for name in GENERATED_CBH + (OKEY_MARKER,):
                 tar.add(domain_dir / name, arcname=str(pl.Path(domain) / name))
         else:
             # the expected set, not a glob: nothing a consumer leaves in

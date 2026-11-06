@@ -98,8 +98,10 @@ VARIANTS = {
 #: sides write G0 and every difference is in the computed value
 COMPARISONS = (
     (
-        "Q2: release_g0 single precision (as shipped, G0 writers) vs "
-        "oracle double",
+        (
+            "Q2: release_g0 single precision (as shipped, G0 writers) vs "
+            "oracle double"
+        ),
         "release_g0_single",
         "oracle_double",
     ),
@@ -175,8 +177,10 @@ def overlay_patch(version: str) -> str:
     out = []
     for name in OUTPUT_FILES:
         aa, bb = (
-            [ll.rstrip() + "\n" for ll in (dd / name).read_text(
-                errors="replace").splitlines()]
+            [
+                ll.rstrip() + "\n"
+                for ll in (dd / name).read_text(errors="replace").splitlines()
+            ]
             for dd in (src, oracle)
         )
         diff = list(
@@ -185,7 +189,8 @@ def overlay_patch(version: str) -> str:
             )
         )
         changed = [
-            ll for ll in diff[2:]
+            ll
+            for ll in diff[2:]
             if ll[0] in "+-" and not ll.startswith(("+++", "---"))
         ]
         bad = [ll for ll in changed if "FORMAT" not in ll]
@@ -313,11 +318,32 @@ _RE_DECL = re.compile(
 #: PRMS's run order (call_modules.f90); unknown modules sort last.
 #: "basin" declares the end-of-step sums (hru_storage), so it goes last
 MODULE_ORDER = (
-    "cascade", "climate_hru", "precip", "temp", "soltab",
-    "solrad", "ddsolrad", "ccsolrad", "transp", "transp_tindex",
-    "transp_frost", "potet", "potet_jh", "potet_pt", "potet_pm",
-    "intcp", "snowcomp", "glacr", "srunoff", "soilzone", "gwflow",
-    "strmflow", "routing", "muskingum", "stream_temp", "basin",
+    "cascade",
+    "climate_hru",
+    "precip",
+    "temp",
+    "soltab",
+    "solrad",
+    "ddsolrad",
+    "ccsolrad",
+    "transp",
+    "transp_tindex",
+    "transp_frost",
+    "potet",
+    "potet_jh",
+    "potet_pt",
+    "potet_pm",
+    "intcp",
+    "snowcomp",
+    "glacr",
+    "srunoff",
+    "soilzone",
+    "gwflow",
+    "strmflow",
+    "routing",
+    "muskingum",
+    "stream_temp",
+    "basin",
 )
 _MODULE_ALIAS = {"et": "potet"}
 

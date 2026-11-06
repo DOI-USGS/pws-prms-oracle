@@ -4,7 +4,7 @@ name: oracle
 # assets to the per-domain release. Any branch publishes (keys are
 # content-addressed, so this is idempotent); only main updates the
 # manifests consumers may pin. A domain x control whose outputs asset
-# already exists is skipped unless force is set. See PLAN.md.
+# already exists is skipped unless force is set. See README.md.
 #
 # Actions are pinned to commits (the tag in the comment); a tag can be
 # moved, a commit cannot. Maintenance item: at each oracle release, look

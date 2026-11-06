@@ -73,7 +73,11 @@ def test_every_platform_has_a_resolved_environment():
     gfortran, or the platforms' keys describe different toolchains."""
     gfortrans = set()
     for name in build.LOCK_PLATFORM.values():
-        lines = (oracle_key.REPO_ROOT / "envs" / f"conda-{name}.lock").read_text().splitlines()
+        lines = (
+            (oracle_key.REPO_ROOT / "envs" / f"conda-{name}.lock")
+            .read_text()
+            .splitlines()
+        )
         assert "@EXPLICIT" in lines
         (gfortran,) = [ll for ll in lines if f"/{name}/gfortran-" in ll]
         gfortrans.add(gfortran.rsplit("/", 1)[1].split("-")[1])
