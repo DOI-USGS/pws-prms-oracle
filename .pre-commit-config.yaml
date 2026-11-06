@@ -1,0 +1,9 @@
+# Same ruff as envs/conda-*.lock and environment.yaml: a different
+# version may format differently, and prms_oracle/*.py is in every
+# outputs key. Install with: pre-commit install
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.1
+    hooks:
+      - id: ruff-check
+      - id: ruff-format

@@ -1,7 +1,8 @@
-"""Build -> run -> convert for one domain x control.
+"""Build -> run -> convert for one (domain, control), or every one.
 
     python -m prms_oracle.generate drb_2yr nhm [--workers N] [--log]
-                                               [--remove-csvs] [--force]
+                                               [--keep-csvs] [--force]
+    python -m prms_oracle.generate --all [...]   # every (domain, control)
 
 Replaces pywatershed's ``autotest/generate_test_data.py`` (minus the
 derived variables, which stay with the consumers). A control whose
@@ -17,7 +18,10 @@ writable again first.
 
 A control whose okey marker already holds this tree's okey, with every
 file the asset packs present, is up to date and is not rerun (``--force``
-reruns it); ``--remove-csvs`` still applies.
+reruns it); the csv cleanup still applies.
+
+Of PRMS's csv files only convert.KEPT_CSVS stay beside the netCDFs
+(``--keep-csvs`` keeps them all).
 """
 
 import argparse
@@ -34,7 +38,13 @@ from .convert import (
     move_soltab_debug,
 )
 from .metadata import VariableTable, provenance_attrs
-from .oracle_key import GENERATED_CBH, IKEY_MARKER, OKEY_MARKER, asset_names
+from .oracle_key import (
+    GENERATED_CBH,
+    IKEY_MARKER,
+    OKEY_MARKER,
+    all_simulations,
+    asset_names,
+)
 from .prms_file import ControlFile, ParameterFile
 
 REPO_ROOT = pl.Path(__file__).parents[1]
@@ -124,7 +134,7 @@ def generate(
     control_name: str,
     workers: int | None = None,
     log: bool = False,
-    remove_csvs: bool = False,
+    keep_csvs: bool = False,
     force: bool = False,
 ) -> ControlFile:
     control = ControlFile(control_path(domain, control_name))
@@ -133,7 +143,7 @@ def generate(
     okey = asset_names(domain, control_name)["okey"]
     if not force and up_to_date(control, okey):
         print(f"{domain} {control_name}: okey {okey} present; not regenerated")
-        if remove_csvs and not makes_cbh:
+        if not keep_csvs and not makes_cbh:
             remove_extra_csvs(control)
         return control
     cbh_controls = sorted(domain_dir.glob("*make_cbh_only*.control"))
@@ -165,7 +175,7 @@ def generate(
     else:
         print(f"{control.path.name}: print_debug is not 5, no solar tables")
     check_outputs(control)
-    if remove_csvs:
+    if not keep_csvs:
         remove_extra_csvs(control)
     run.protect(answer_files(control) + write_markers(domain, control))
     return control
@@ -173,23 +183,38 @@ def generate(
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("domain")
-    parser.add_argument("control", help="control file stem, e.g. nhm")
+    parser.add_argument("domain", nargs="?")
+    parser.add_argument(
+        "control", nargs="?", help="control file stem, e.g. nhm"
+    )
+    parser.add_argument(
+        "--all",
+        action="store_true",
+        help="every (domain, control), in run order; up-to-date ones skip",
+    )
     parser.add_argument("--workers", type=int, default=None)
     parser.add_argument("--log", action="store_true", help="keep model stdout")
-    parser.add_argument("--remove-csvs", action="store_true")
+    parser.add_argument(
+        "--keep-csvs",
+        action="store_true",
+        help="keep every PRMS csv, not only the four the asset packs",
+    )
     parser.add_argument(
         "--force", action="store_true", help="rerun an up-to-date control"
     )
     args = parser.parse_args(argv)
-    generate(
-        args.domain,
-        args.control,
-        args.workers,
-        args.log,
-        args.remove_csvs,
-        args.force,
-    )
+    if args.all == (args.domain is not None and args.control is not None):
+        parser.error("give either DOMAIN CONTROL or --all")
+    sims = all_simulations() if args.all else [(args.domain, args.control)]
+    for domain, control in sims:
+        generate(
+            domain,
+            control,
+            args.workers,
+            args.log,
+            args.keep_csvs,
+            args.force,
+        )
 
 
 if __name__ == "__main__":

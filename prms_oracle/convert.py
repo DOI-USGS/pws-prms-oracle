@@ -2,7 +2,7 @@
 
 Replaces pywatershed ``test_data/generate/convert_prms_output_to_nc.py``
 + ``prms_convert_to_netcdf.py`` minus the derived variables (those stay
-with the consumers; README.md "What the consumer adds").
+with the consumers; README.md "Getting the answers").
 """
 
 import pathlib as pl
@@ -29,8 +29,8 @@ RENAME_VARS = {
 COPY_VARS = {"hru_hortn_cascflow": "hru_horton_cascflow"}
 SKIP_CSVS = {"stats"}
 # PRMS csv kept beside the netCDF and packed: pywatershed tests its csv
-# reader against PRMS's own csv output (generate --remove-csvs deletes
-# the rest). Every control except make_cbh_only declares all four.
+# reader against PRMS's own csv output (generate deletes the rest
+# unless --keep-csvs). Every control except make_cbh_only declares all four.
 KEPT_CSVS = ("hru_ppt.csv", "intcp_stor.csv", "potet.csv", "gwres_stor.csv")
 # PRMS writes its solar tables (print_debug 5) beside the control file as
 # soltab_debug / soltab_debug_5.2.1.1; generate moves the file into the
