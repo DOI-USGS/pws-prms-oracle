@@ -228,7 +228,9 @@ def pins_toml() -> str:
         lines.append(f'{domain} = "{inputs_key(domain)}"')
     for domain in domains:
         for control_name in domain_controls(domain):
-            control = ControlFile(DOMAINS_DIR / domain / f"{control_name}.control")
+            control = ControlFile(
+                DOMAINS_DIR / domain / f"{control_name}.control"
+            )
             lines.append("")
             if "make_cbh_only" in control_name:
                 lines.append(
