@@ -38,7 +38,7 @@ jobs:
   lint:
     # Gate: the package's bytes are in every outputs key, so a formatting
     # slip would publish 48 assets that the fix immediately supersedes.
-    # ruff comes from the lock (same version as .pre-commit-config.yaml).
+    # ruff comes from the lock (.githooks/pre-commit runs the same one).
     name: lint and unit tests
     runs-on: ubuntu-latest
     defaults:

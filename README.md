@@ -193,13 +193,16 @@ From the root of a clone of this repository:
     conda create -n prms_oracle --file envs/conda-osx-arm64.lock   # or linux-64, win-64
     conda activate prms_oracle
     pip install -e . --no-deps
-    pre-commit install    # optional: ruff check + format before each commit
+    git config core.hooksPath .githooks   # optional: ruff check + format before each commit
 
 We create the environment from the lock rather than from
 `environment.yaml` or a system gfortran because
 `envs/conda-<platform>.lock` is the exact environment the workflow
 builds and runs in (solved from `environment.yaml` by `conda-lock`,
 recipe in that file) and its bytes are part of the outputs key.
+The optional hook (`.githooks/pre-commit`) runs the environment's own
+ruff before each commit; it is the same check the workflow's `lint` job
+enforces on push.
 
 On macOS the checked-in GSFLOW binaries also need the environment's gfortran runtime on the default library path: `.github/scripts/symlink_gfortran_mac.sh` (uses sudo).
 
@@ -294,9 +297,9 @@ into the three `uses:` lines of `.github/workflows/oracle.yaml`:
 
 Because `prms_oracle/*.py` is in every outputs key, a formatting change
 rekeys every asset. The workflow's `lint` job (ruff check, ruff format,
-pytest) gates the domain jobs, and ruff is pinned to one version in
-three places that must agree: `envs/conda-*.lock`, `environment.yaml`
-and `.pre-commit-config.yaml`. After editing
+pytest) gates the domain jobs; `.githooks/pre-commit` runs the same
+ruff locally for those who opt in. ruff is pinned in `environment.yaml`
+and, through it, in `envs/conda-*.lock`. After editing
 `environment.yaml`, re-solve the three lock files (recipe in its header).
 
 Additional maintenance is listed in [MAINTENANCE.md](MAINTENANCE.md).

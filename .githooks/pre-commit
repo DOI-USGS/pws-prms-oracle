@@ -1,0 +1,4 @@
+#!/bin/sh
+# The lint gate, locally, with the ruff the prms_oracle environment pins.
+# Opt in once per clone: git config core.hooksPath .githooks
+ruff check prms_oracle tests && ruff format --check prms_oracle tests

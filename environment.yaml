@@ -21,4 +21,4 @@ dependencies:
   - pandas>=1.4.0
   # dev
   - pytest
-  - ruff=0.17.1  # also the rev in .pre-commit-config.yaml
+  - ruff=0.17.1  # the version .githooks/pre-commit and the lint job run
