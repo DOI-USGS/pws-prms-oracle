@@ -110,7 +110,7 @@ def cbh_to_netcdf(
         chunksizes=(30, 0),
     )
     written = CBH_WRITTEN_VARIABLES.get(name, name)
-    for key, val in variables.attrs(written).items():
+    for key, val in variables.attrs_or_warn(written, nc_path.name).items():
         var.setncattr(key, val)
     var[:, :] = data.values
     ds.close()

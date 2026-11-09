@@ -60,6 +60,9 @@ RELEASES = {
 #: sha256 of each zip as fetched (macos-arm64; 5.2.1 on 2026-10-21,
 #: 5.2.1.1 on 2026-11-09, both 70,731,044 bytes); fetch() refuses a
 #: download that differs, so "release" stays the file these digests name.
+#: To add a release: put its URL in RELEASES and run fetch(<version>),
+#: which downloads and stops with a ValueError naming the digest; record
+#: it here (with the date and byte count) and run again to extract.
 #: The 5.2.1.1 zip as served fails its own CRC on
 #: doc/glacier_2016_VanBeusekom.pdf, so fetch() extracts src/ only.
 RELEASE_SHA256 = {
@@ -138,19 +141,36 @@ def fetch(version: str) -> pl.Path:
         print(f"downloading {url}", flush=True)
         urllib.request.urlretrieve(url, zip_path)
     digest = hashlib.sha256(zip_path.read_bytes()).hexdigest()
-    expected = RELEASE_SHA256[version]
+    expected = RELEASE_SHA256.get(version)
+    if expected is None:
+        # a new release: record its digest by hand (RELEASE_SHA256)
+        raise ValueError(
+            f"{zip_path}: sha256 {digest}; no RELEASE_SHA256 entry for "
+            f"{version}. Add it and rerun to extract"
+        )
     if digest != expected:
         raise ValueError(
             f"{zip_path}: sha256 {digest}, expected {expected} "
             "(RELEASE_SHA256); delete the file to re-download"
         )
-    if not extract_dir.exists():
+    # .extracted holds the zip's digest and is written only after a
+    # complete extraction. A tree without it (an interrupted extract, or
+    # one left by the earlier extractall, which stopped at 5.2.1.1's
+    # corrupt doc/ PDF) is removed and extracted again.
+    done = extract_dir / ".extracted"
+    if not (done.exists() and done.read_text() == digest):
+        if extract_dir.exists():
+            shutil.rmtree(extract_dir)
         with zipfile.ZipFile(zip_path) as zz:
-            # src/ only: doc/ is not needed and, in 5.2.1.1, not intact
+            # src/ at any depth: doc/ is not needed and, in 5.2.1.1,
+            # not intact
             zz.extractall(
                 extract_dir,
-                members=[nn for nn in zz.namelist() if "/src/" in nn],
+                members=[
+                    nn for nn in zz.namelist() if "src" in nn.split("/")[:-1]
+                ],
             )
+        done.write_text(digest)
     for src in sorted(extract_dir.rglob("src")):
         if (src / "prms").is_dir() and (src / "mmf").is_dir():
             return src

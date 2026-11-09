@@ -9,7 +9,7 @@ plus the local changes listed below.
 | Tree | Origin | Received via |
 |---|---|---|
 | `prms5.2.1/` | `prms_5.2.1_linux.zip`, `src/`, from https://www.usgs.gov/software/precipitation-runoff-modeling-system-prms (`Version 5.2.1 02/08/2022`) | pywatershed commit `9b8abe35` (2022-02-11), identical to the release except `makelist` (`BINDIR = ./bin`, `-fallow-argument-mismatch`); `gsflow_module.f90` and `gsflow_prms.f90`, which the release does not build, were not copied |
-| `prms5.2.1.1/` | `prms_5.2.1.1_linux.zip`, `src/`, same page (`Version 5.2.1.1 10/04/2023`) | pywatershed commit `c494450a` (2026-03-18), identical to the release (line endings aside; verified by `diff -r` of `src/` on 2026-11-09, digest in `released.RELEASE_SHA256`); `dynamic_soil_param_read.f90` and `segment_to_hru.f90`, which the release does not build, were not copied. The zip as served fails its CRC on `doc/glacier_2016_VanBeusekom.pdf`, so `released.fetch` extracts `src/` only |
+| `prms5.2.1.1/` | `prms_5.2.1.1_linux.zip`, `src/`, same page (`Version 5.2.1.1 10/04/2023`) | pywatershed commit `c494450a` (2026-03-18), identical to the release (line endings aside; verified by `diff -r` of `src/` on 2026-11-09, digest in `released.RELEASE_SHA256`); `dynamic_soil_param_read.f90` and `segment_to_hru.f90`, which the release does not build, were not copied. The zip as served fails its CRC on `doc/glacier_2016_VanBeusekom.pdf` (`zipfile` raises `BadZipFile` while extracting it), so `released.fetch` extracts only entries under a `src/` folder and writes `.extracted`, holding the zip's digest, once extraction completes; a tree without a matching `.extracted`, such as one an earlier `fetch` left partial at that PDF, is removed and extracted again |
 
 ## Local changes
 
@@ -46,3 +46,9 @@ separates what the double-precision build does to the answers (a lot:
 the snowpack-clearing day is a knife edge) from what the changes above
 do (an order less in streamflow, through the same edge). Read it before
 comparing the oracle's answers with a USGS-shipped executable.
+
+To compare a further USGS release, add its zip URL to `released.RELEASES`
+and run `released.fetch("<version>")`: it downloads the zip and stops
+with a `ValueError` naming its sha256. Record that digest in `released.RELEASE_SHA256` and
+run again; `fetch` extracts only a zip whose digest is recorded, and
+refuses a later download that differs.

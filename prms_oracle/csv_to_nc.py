@@ -4,7 +4,7 @@ Adapted from pywatershed ``utils/csv_utils.py`` (``CsvFile``) with the
 metadata lookups routed through ``metadata.VariableTable``. The netCDF
 layout is kept identical: ``time`` (float32, days since the first date)
 x ``nhm_id``/``nhm_seg`` (int32 from the csv header), zlib level 4,
-chunks (30, all), the netCDF4 default fill value.
+chunks (min(30, days), all), the netCDF4 default fill value.
 """
 
 import datetime as dt
@@ -15,7 +15,8 @@ import numpy as np
 
 from .metadata import VariableTable
 
-_CHUNK_SIZES = {"time": 30, "nhm_id": 0, "nhm_seg": 0}
+#: time chunk; capped at the run length, as time is fixed-size here
+_TIME_CHUNK = 30
 
 
 def _str2date(ss):
@@ -85,19 +86,9 @@ def csv_to_netcdf(
         fill_value=nc4.default_fillvals[nc_type],
         zlib=zlib,
         complevel=complevel,
-        chunksizes=tuple(_CHUNK_SIZES[dd] for dd in dims),
+        chunksizes=(min(_TIME_CHUNK, len(dates)), 0),
     )
-    attrs = variables.attrs(prms_name)
-    if not attrs:
-        # a variable absent from the table (metadata module docstring) is
-        # written without desc/units; say so rather than publish silently
-        print(
-            f"{nc_path.name}: {prms_name} is not in the "
-            f"{variables.version} variable table; written without "
-            "desc/units",
-            flush=True,
-        )
-    for key, val in attrs.items():
+    for key, val in variables.attrs_or_warn(prms_name, nc_path.name).items():
         var.setncattr(key, val)
     var[:, :] = values.astype(np_type)
     ds.close()

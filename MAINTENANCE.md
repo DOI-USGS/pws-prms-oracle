@@ -9,7 +9,7 @@ to `prms_src/README.md` "Local changes" and are deleted here.
 
 Reported Oct 22, 2026 from pws_phoenix; not yet a pywatershed issue.
 Not blocking: pywatershed's snow test against the oracle is skipped for
-its knife edges, and the effect on answers is <= 1e-7 inch and
+its knife edges, and the effect on answers is <= 1.1e-7 inch (drb_2yr) and
 self-cancelling. The fix lands here (then pywatershed matches it), not
 in pywatershed first.
 

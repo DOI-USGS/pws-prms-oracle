@@ -18,7 +18,7 @@ TABLE = VariableTable("5.2.1")
 GLOBAL = {"model": "PRMS", "platform": "test"}
 
 
-NDAYS = 31  # csv_to_nc chunks time by 30; a shorter run cannot be written
+NDAYS = 31  # past csv_to_nc's 30-day time chunk
 
 
 def _write_csv(path, ids, values, start="1979-01-01"):
@@ -138,19 +138,30 @@ def test_csv_to_netcdf_unknown_variable(tmp_path):
         csv_to_netcdf(csv, tmp_path / "ag_actet.nc", TABLE)
 
 
-def test_csv_to_netcdf_fallback_is_loud(tmp_path, capsys):
+def test_csv_to_netcdf_short_run(tmp_path):
+    """A run shorter than the 30-day time chunk is written, chunked by
+    its own length."""
+    values = _values(2, ndays=5)
+    csv = _write_csv(tmp_path / "hru_actet.csv", [1, 2], values)
+    nc = tmp_path / "hru_actet.nc"
+    csv_to_netcdf(csv, nc, TABLE)
+    with nc4.Dataset(nc) as ds:
+        assert ds["hru_actet"].chunking() == [5, 2]
+        np.testing.assert_array_equal(ds["hru_actet"][:], values)
+
+
+def test_csv_to_netcdf_fallback_is_loud(tmp_path):
     """A variable the control file names but the table lacks (GSFLOW-only)
-    is written without desc/units and says so."""
+    is written without desc/units and warns."""
     control = SimpleNamespace(nhru_out_vars=["ag_actet"], nsegment_out_vars=[])
     table = VariableTable("5.2.1", control)
     values = _values(2)
     csv = _write_csv(tmp_path / "ag_actet.csv", [1, 2], values, "2000-01-01")
     nc = tmp_path / "ag_actet.nc"
-    csv_to_netcdf(csv, nc, table)
-    assert (
-        "ag_actet is not in the 5.2.1 variable table"
-        in capsys.readouterr().out
-    )
+    with pytest.warns(
+        UserWarning, match="ag_actet is not in the 5.2.1 variable table"
+    ):
+        csv_to_netcdf(csv, nc, table)
     with nc4.Dataset(nc) as ds:
         var = ds["ag_actet"]
         assert var.dimensions == ("time", "nhm_id")
@@ -204,6 +215,21 @@ def test_cbh_to_netcdf(tmp_path):
         entry = TABLE.table["hru_ppt"]
         assert var.desc == entry["desc"]
         assert var.units == entry["units"]
+
+
+def test_cbh_to_netcdf_not_in_table_warns(tmp_path):
+    """A CBH variable the table lacks is written without desc/units and
+    warns, as the csv converter does."""
+    day = _write_day(
+        tmp_path / "nosuchvar.day", "nosuchvar", [((1980, 1, 1), [1.0])]
+    )
+    nc = tmp_path / "nosuchvar.nc"
+    with pytest.warns(
+        UserWarning, match="nosuchvar is not in the 5.2.1 variable table"
+    ):
+        cbh_to_netcdf(day, nc, np.array([1]), TABLE)
+    with nc4.Dataset(nc) as ds:
+        assert set(ds["nosuchvar"].ncattrs()) == {"_FillValue"}
 
 
 def test_cbh_to_netcdf_id_count_mismatch(tmp_path):

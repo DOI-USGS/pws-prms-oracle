@@ -27,7 +27,7 @@ PRMS:
 - This repository can compile PRMS 5.2.1 and 5.2.1.1 as released by the USGS.
 - The PRMS source distributed here is customized for pywatershed testing in three ways: 1) compile-time promotion of floats to 64-bit precision, 2) output in full "G0" precision, and 3) a short list of changes that alter computed values (near-zero thresholds and snowpack clearing in 5.2.1; humidity handling and stream temperature in 5.2.1.1), each of which pywatershed implements too. All three are in the answers against which pywatershed tests, so the answers differ from a USGS-published executable. The subdirectory `prms_src/released_comparison/` measures this difference.
 - No PRMS binaries are shipped; PRMS is always compiled from `prms_src/` into `bin/` (the PRMS executables there are gitignored).
-- One known defect of PRMS's own is carried unchanged, so the answers reproduce the released model there: in `snowcomp.f90`, rain on a cold pack overwrites the pack's free water, a mass-balance slip of at most 1e-7 inch on isolated days that cancels when the pack melts. `MAINTENANCE.md` quantifies it and holds the one-line fix, which lands here and in pywatershed together, rekeying every asset.
+- One known defect of PRMS's own is carried unchanged, so the answers reproduce the released model there: in `snowcomp.f90`, rain on a cold pack overwrites the pack's free water, a mass-balance slip of up to 1.1e-7 inch on isolated days (measured on drb_2yr only) that cancels when the pack melts. `MAINTENANCE.md` quantifies it and holds the one-line fix, which lands here and in pywatershed together, rekeying every asset.
 
 For additional details on PRMS model provenance see [prms_src/README.md](prms_src/README.md).
 
@@ -289,18 +289,18 @@ through its `units`; do not assume one epoch per domain.
 
 ## Developer Maintenance
 
-The workflow's three third-party GitHub Actions (`actions/checkout`,
-`mamba-org/setup-micromamba`, `actions/setup-python`) are its
+The workflow's two third-party GitHub Actions (`actions/checkout`,
+`mamba-org/setup-micromamba`) are its
 dependencies, pinned to commits rather than tags
 (`uses: <action>@<commit>  # <tag>`), so a moved tag cannot change what
 runs in the job that publishes the assets. The cost is that updates are
 manual: at each versioned release of this repository (see Citation),
 look up each tag's current commit and paste it
-into the three `uses:` lines of `.github/workflows/oracle.yaml`:
+into every `uses:` line of `.github/workflows/oracle.yaml` (one per
+action in each of its three jobs, six in all):
 
     gh api repos/actions/checkout/git/ref/tags/v6 --jq .object.sha
     gh api repos/mamba-org/setup-micromamba/git/ref/tags/v3 --jq .object.sha
-    gh api repos/actions/setup-python/git/ref/tags/v5 --jq .object.sha
 
 Because `prms_oracle/*.py` is in every outputs key, a formatting change
 rekeys every asset. The workflow's `lint` job (ruff check, ruff format,
