@@ -299,7 +299,9 @@ Because `prms_oracle/*.py` is in every outputs key, a formatting change
 rekeys every asset. The workflow's `lint` job (ruff check, ruff format,
 pytest) gates the domain jobs; `.githooks/pre-commit` runs the same
 ruff locally for those who opt in. ruff is pinned in `environment.yaml`
-and, through it, in `envs/conda-*.lock`. After editing
+and, through it, in `envs/conda-*.lock`. `gh` (needed only by
+`publish`, i.e. by maintainers) is not in the environment; install it
+beside it (conda's `base`, Homebrew). After editing
 `environment.yaml`, re-solve the three lock files (recipe in its header).
 
 Additional maintenance is listed in [MAINTENANCE.md](MAINTENANCE.md).
