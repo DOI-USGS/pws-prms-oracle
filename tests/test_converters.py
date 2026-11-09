@@ -148,7 +148,7 @@ def test_csv_to_netcdf_fallback_is_loud(tmp_path, capsys):
     nc = tmp_path / "ag_actet.nc"
     csv_to_netcdf(csv, nc, table)
     assert (
-        "ag_actet is not in the PRMS 5.2.1 variable table"
+        "ag_actet is not in the 5.2.1 variable table"
         in capsys.readouterr().out
     )
     with nc4.Dataset(nc) as ds:

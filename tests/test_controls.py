@@ -21,7 +21,7 @@ def test_model_and_table_resolve(domain, stem):
     desc = _control(domain, stem).executable_desc
     version = build.source_for(desc)  # raises on an unknown value
     assert version in build.SOURCES or version is None
-    assert metadata.table_version(desc) in build.SOURCES
+    assert metadata.VariableTable(metadata.table_version(desc)).table
     assert build.exe_path(desc).name  # platform tag + version compose
 
 

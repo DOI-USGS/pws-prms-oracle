@@ -27,6 +27,7 @@ PRMS:
 - This repository can compile PRMS 5.2.1 and 5.2.1.1 as released by the USGS.
 - The PRMS source distributed here is customized for pywatershed testing in three ways: 1) compile-time promotion of floats to 64-bit precision, 2) output in full "G0" precision, and 3) a short list of changes that alter computed values (near-zero thresholds and snowpack clearing in 5.2.1; humidity handling and stream temperature in 5.2.1.1), each of which pywatershed implements too. All three are in the answers against which pywatershed tests, so the answers differ from a USGS-published executable. The subdirectory `prms_src/released_comparison/` measures this difference.
 - No PRMS binaries are shipped; PRMS is always compiled from `prms_src/` into `bin/` (the PRMS executables there are gitignored).
+- One known defect of PRMS's own is carried unchanged, so the answers reproduce the released model there: in `snowcomp.f90`, rain on a cold pack overwrites the pack's free water, a mass-balance slip of at most 1e-7 inch on isolated days that cancels when the pack melts. `MAINTENANCE.md` quantifies it and holds the one-line fix, which lands here and in pywatershed together, rekeying every asset.
 
 For additional details on PRMS model provenance see [prms_src/README.md](prms_src/README.md).
 
@@ -279,7 +280,12 @@ Every netCDF in an answer set records what produced it in global
 attributes: `model` (the control file's `executable_desc`),
 `model_source`, `model_build` (PRMS is a double-precision build, `make
 DBL_PREC=true`, `-freal-4-real-8`, with the gfortran the platform's lock
-file pins), `platform` and `converter`.
+file pins), `platform` and `converter`. Two `time` encodings occur, both
+CF (`units = "days since ..."`, float32, exact for daily steps): model
+output files count from the run's first day, as pywatershed's csv
+converter does; the CBH netCDFs a `make_cbh_only` control generates
+count from `1979-01-01`, as pywatershed's CBH files do. Decode `time`
+through its `units`; do not assume one epoch per domain.
 
 ## Developer Maintenance
 

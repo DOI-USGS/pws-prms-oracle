@@ -92,7 +92,7 @@ def csv_to_netcdf(
         # a variable absent from the table (metadata module docstring) is
         # written without desc/units; say so rather than publish silently
         print(
-            f"{nc_path.name}: {prms_name} is not in the PRMS "
+            f"{nc_path.name}: {prms_name} is not in the "
             f"{variables.version} variable table; written without "
             "desc/units",
             flush=True,

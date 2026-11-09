@@ -33,6 +33,10 @@ Linux:
 - Commit: `7f61c53c027821a0d233ca07add9dc43e942557c`
 - CI run: <https://github.com/jmccreight/gsflow_v2.4.0/actions/runs/33438130237>
   (artifacts `gsflow-<os>-latest-double`)
+- Variable table: `prms_oracle/variables_gsflow_2.4.0.json` is
+  `python -m prms_oracle.declvar_scan src/prms` over the same commit
+  (612 variables; the 5.2.1 table lacks the 19 AG-package ones), so the
+  `fgr_ag_2yr` netCDFs carry the units and descriptions GSFLOW declares.
 
 | File | Platform |
 | --- | --- |
