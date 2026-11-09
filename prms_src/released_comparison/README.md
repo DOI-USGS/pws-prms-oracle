@@ -12,15 +12,19 @@ answers are from a double-precision build").
 
 Files:
 
-- `hru_1_nhm.md`, `drb_2yr_nhm.md` -- the generated reports, one per
-  domain, output of `prms_oracle.released` (below). Generated when the
-  two release variants were named `release_single` / `release_double`;
-  the names were substituted in the headings and `ref`/`new` lines when
-  they became `release_g0_*` (Nov 2026). The binaries and numbers are
-  unchanged.
-- `overlay_5.2.1.patch` -- the one source change the release build
-  carries (the csv writers' FORMAT lines, below), written by the same
-  run; the release source itself is not kept.
+- `hru_1_nhm.md`, `drb_2yr_nhm.md` -- the generated reports for PRMS
+  5.2.1, one per domain, output of `prms_oracle.released` (below).
+  Generated when the two release variants were named `release_single` /
+  `release_double`; the names were substituted in the headings and
+  `ref`/`new` lines when they became `release_g0_*` (Nov 2026). The
+  binaries and numbers are unchanged.
+- `drb_2yr_nhm_stream_temp.md` -- the same for PRMS 5.2.1.1 (the
+  `nhm_stream_temp` control), run 2026-11-09 for the 1.0.0 domain
+  review (Q1: what ties the 5.2.1.1 answer sets to a reference).
+- `overlay_5.2.1.patch`, `overlay_5.2.1.1.patch` -- the one source
+  change each release build carries (the csv writers' FORMAT lines,
+  below), written by the same runs; the release source itself is not
+  kept.
 - this README -- what was done and what the reports show.
 
 ## What was done
@@ -92,7 +96,18 @@ flipped.
 
 Both domains ran the `nhm` control: `hru_1` is one HRU for 1979-2019
 (14975 days); `drb_2yr` is the Delaware River Basin NHM extraction, 765
-HRUs and 456 segments, 1979-1980 (731 days).
+HRUs and 456 segments, 1979-1980 (731 days). For 5.2.1.1, `drb_2yr`
+ran `nhm_stream_temp` (the same domain with the `stream_temp` module and
+a humidity CBH file, `rhavg.cbh`).
+
+Of the 19 answer sets, three are compared here directly. The other
+ten PRMS 5.2.1 and 5.2.1.1 controls of `hru_1`, `drb_2yr` and
+`ucb_2yr` use the same source trees and converter with other module
+choices (depression storage off, observed inflow, frost transpiration,
+segment humidity); the `sagehen_5yr` and `sagehen_gridded_5yr` controls
+(5.2.1, the GSFLOW sample problem, cascades in the gridded one) were not
+probed; the two `fgr_ag_2yr` GSFLOW answer sets cannot be, as GSFLOW's
+source for those binaries is not released (`../../bin/README.md`).
 
 ## What the reports show
 
@@ -153,6 +168,33 @@ sum of the two, dominated by precision -- `seg_outflow` above 1 % on
 `snowcomp` first. A user comparing the oracle's (or pywatershed's)
 answers with the USGS-shipped executable on an NHM domain must expect
 differences of this size, not rounding.
+
+**PRMS 5.2.1.1 (`drb_2yr_nhm_stream_temp.md`): precision behaves as in
+5.2.1; the code changes alone are the humidity fix.** Precision alone
+gives the same picture as 5.2.1 on the same basin -- `seg_outflow` above
+1 % on 6544 segment-days with the same 8.4x maximum, 76 HRUs diverging,
+66 of them `snowcomp` first, none before day 34 -- as expected, since the
+snow and runoff code is the same lineage. The code changes alone
+(`release_g0_double` vs `oracle_double`) leave 130 of 134 variables
+identical to the last digit. The four that differ are `humidity_hru`,
+`seg_humid` and the two stream temperatures they feed, `seg_tave_water`
+(above 1 % on 1264 segment-days, largest 4.6 degrees where the release
+has 3.1) and `seg_tave_upstream`. The cause is in the release, not a
+threshold: in released 5.2.1.1 `humidity_hru` and `seg_humid` are zero on
+every HRU-day and segment-day of this run although the control names
+`rhavg.cbh` and the file is present. `climate_hru.f90` passes `ierr = 2`
+to `find_header_end` to mark the humidity file optional;
+`utils_prms.f90` resets it to 0 only when the file is *missing*, so when
+the file opens `ierr` comes back 2 and `climate_hru` takes the
+"file absent" branch, `Humidity_cbh_flag = 0`. Released 5.2.1.1 therefore
+never reads a humidity CBH file. The oracle's `climate_hru.f90` change
+(`../README.md`, "Changes that alter computed values") removes that
+signal and its branch, so the oracle's stream-temperature answers use the
+file's humidity. The `stream_temp.f90` change (`Seg_humid` zeroed
+before each step's accumulation in this same CBH case) cannot be
+separated here, since the release's `seg_humid` is zero regardless; the
+`seg_humid_*` controls take humidity from parameters
+(`strmtemp_humidity_flag = 1`) and do not reach it.
 
 ## What it means
 
