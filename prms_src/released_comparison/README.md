@@ -106,8 +106,12 @@ ten PRMS 5.2.1 and 5.2.1.1 controls of `hru_1`, `drb_2yr` and
 choices (depression storage off, observed inflow, frost transpiration,
 segment humidity); the `sagehen_5yr` and `sagehen_gridded_5yr` controls
 (5.2.1, the GSFLOW sample problem, cascades in the gridded one) were not
-probed; the two `fgr_ag_2yr` GSFLOW answer sets cannot be, as GSFLOW's
-source for those binaries is not released (`../../bin/README.md`).
+probed -- a decision, 2026-11-09: three reports from two versions tell
+one story, the snowpack-clearing day, and pywatershed's tests against
+these answers control for that edge and hold tighter tolerances under
+double precision; the two `fgr_ag_2yr` GSFLOW answer sets cannot be
+probed, as GSFLOW's source for those binaries is not released
+(`../../bin/README.md`).
 
 ## What the reports show
 
