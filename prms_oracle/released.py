@@ -57,13 +57,14 @@ RELEASES = {
     "5.2.1": f"{_USGS}/prms_5.2.1_linux.zip",
     "5.2.1.1": f"{_USGS}/prms_5.2.1.1_linux.zip",
 }
-#: sha256 of each zip as fetched (macos-arm64, 2026-10-21); fetch()
-#: refuses a download that differs, so "release" stays the file these
-#: digests name. None: not yet fetched here; fetch() prints the digest
-#: to record.
+#: sha256 of each zip as fetched (macos-arm64; 5.2.1 on 2026-10-21,
+#: 5.2.1.1 on 2026-11-09, both 70,731,044 bytes); fetch() refuses a
+#: download that differs, so "release" stays the file these digests name.
+#: The 5.2.1.1 zip as served fails its own CRC on
+#: doc/glacier_2016_VanBeusekom.pdf, so fetch() extracts src/ only.
 RELEASE_SHA256 = {
     "5.2.1": "529881883010094398b8c695fa09f38841e1184e1d62016fcb5d40d6e25680a6",
-    "5.2.1.1": None,
+    "5.2.1.1": "d85f65fcb06dea2b9edda5e97818be81b75634ca90c1828cfe672261ba64b2de",
 }
 RELEASED_DIR = build.SRC_DIR / "released"  # gitignored
 #: the oracle's build files, overlaid on the release source so it builds
@@ -138,20 +139,18 @@ def fetch(version: str) -> pl.Path:
         urllib.request.urlretrieve(url, zip_path)
     digest = hashlib.sha256(zip_path.read_bytes()).hexdigest()
     expected = RELEASE_SHA256[version]
-    if expected is None:
-        print(
-            f"{zip_path.name}: sha256 {digest} not recorded; add it to "
-            "released.RELEASE_SHA256",
-            flush=True,
-        )
-    elif digest != expected:
+    if digest != expected:
         raise ValueError(
             f"{zip_path}: sha256 {digest}, expected {expected} "
             "(RELEASE_SHA256); delete the file to re-download"
         )
     if not extract_dir.exists():
         with zipfile.ZipFile(zip_path) as zz:
-            zz.extractall(extract_dir)
+            # src/ only: doc/ is not needed and, in 5.2.1.1, not intact
+            zz.extractall(
+                extract_dir,
+                members=[nn for nn in zz.namelist() if "/src/" in nn],
+            )
     for src in sorted(extract_dir.rglob("src")):
         if (src / "prms").is_dir() and (src / "mmf").is_dir():
             return src
