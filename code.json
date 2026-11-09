@@ -10,14 +10,14 @@
             "licenses": [
                 {
                     "name": "CC0-1.0 OR MIT",
-                    "URL": "https://github.com/DOI-USGS/pws-prms-oracle/blob/develop/LICENSE.md"
+                    "URL": "https://github.com/DOI-USGS/pws-prms-oracle/blob/main/LICENSE.md"
                 }
             ]
         },
         "homepageURL": "https://github.com/DOI-USGS/pws-prms-oracle",
         "repositoryURL": "https://github.com/DOI-USGS/pws-prms-oracle.git",
-        "downloadURL": "https://github.com/DOI-USGS/pws-prms-oracle/archive/refs/heads/develop.zip",
-        "disclaimerURL": "https://github.com/DOI-USGS/pws-prms-oracle/blob/develop/DISCLAIMER.md",
+        "downloadURL": "https://github.com/DOI-USGS/pws-prms-oracle/archive/refs/heads/main.zip",
+        "disclaimerURL": "https://github.com/DOI-USGS/pws-prms-oracle/blob/main/DISCLAIMER.md",
         "vcs": "git",
         "laborHours": -1,
         "tags": [

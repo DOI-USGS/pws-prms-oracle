@@ -87,7 +87,17 @@ def csv_to_netcdf(
         complevel=complevel,
         chunksizes=tuple(_CHUNK_SIZES[dd] for dd in dims),
     )
-    for key, val in variables.attrs(prms_name).items():
+    attrs = variables.attrs(prms_name)
+    if not attrs:
+        # a variable absent from the table (metadata module docstring) is
+        # written without desc/units; say so rather than publish silently
+        print(
+            f"{nc_path.name}: {prms_name} is not in the PRMS "
+            f"{variables.version} variable table; written without "
+            "desc/units",
+            flush=True,
+        )
+    for key, val in attrs.items():
         var.setncattr(key, val)
     var[:, :] = values.astype(np_type)
     ds.close()

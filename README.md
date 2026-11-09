@@ -34,6 +34,7 @@ GSFLOW:
 
 - No GSFLOW source is distributed here.
 - Binaries for an unreleased version of GSFLOW are provided. The binaries here promote floating-point variables to 64-bit precision and output full "G0" precision, which an official release of the same underlying code is unlikely to do.
+- The GSFLOW answers (`fgr_ag_2yr`) have no independent reference: `prms_src/released_comparison/` compares PRMS answers with PRMS as the USGS releases it, but the GSFLOW binaries are built from source not yet released, so until GSFLOW releases, the binaries themselves are the only reference for those answers.
 
 ### Compilers and platforms
 
