@@ -20,7 +20,10 @@ USGS maintainer (E. Morway), carried on branch
 `rebase_output_precision_pws`; the changes are expected to appear in the
 next GSFLOW release. The source is not public yet: the repositories below
 are a USGS-internal project and its mirror. Until GSFLOW releases, these
-binaries are the reference and the source is available on request.
+binaries are the reference and the source is available on request: open
+an issue in this repository. The repository and CI links below resolve
+only for members of the internal project; they are kept as the record of
+where the binaries came from.
 
 All three binaries were built from the same source commit by the same CI
 run — gfortran (conda-forge `>=15.2.0,<16`), double precision
@@ -38,11 +41,11 @@ Linux:
   (612 variables; the 5.2.1 table lacks the 19 AG-package ones), so the
   `fgr_ag_2yr` netCDFs carry the units and descriptions GSFLOW declares.
 
-| File | Platform |
-| --- | --- |
-| `gsflow_2.4.0_gfortran_mac_arm_dbl_prec` | macOS arm64 (native, no Rosetta) |
-| `gsflow_2.4.0_gfortran_linux_dbl_prec` | Linux x86_64 |
-| `gsflow_2.4.0_gfortran_windows_dbl_prec.exe` | Windows x86_64 |
+| File | Platform | SHA-256 |
+| --- | --- | --- |
+| `gsflow_2.4.0_gfortran_mac_arm_dbl_prec` | macOS arm64 (native, no Rosetta) | `d54cc1e751a643d3d871680b02a4f73f108db3df26aa761845c57b5018ea6214` |
+| `gsflow_2.4.0_gfortran_linux_dbl_prec` | Linux x86_64 | `9c6353557a6b67b05f64767e3d2dc743dd0865ae2a34e81435aa5b42aa2251f7` |
+| `gsflow_2.4.0_gfortran_windows_dbl_prec.exe` | Windows x86_64 | `982331284e02a49a1341b829c11fd2c116b1ead3f03525d6dea9a11e523300e5` |
 
 When replacing these binaries, take all platforms from a single CI run
-and update this file.
+and update this file, digests included (`shasum -a 256 bin/gsflow_*`).

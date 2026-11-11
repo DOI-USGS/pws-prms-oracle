@@ -9,7 +9,8 @@ name: oracle
 # Actions are pinned to commits (the tag in the comment); a tag can be
 # moved, a commit cannot. Maintenance item: at each oracle release, look
 # up the current tag's commit (gh api repos/<owner>/<action>/git/ref/tags/<tag>)
-# and bump every uses: line together, six in all (README "Developer Maintenance").
+# and bump every uses: line together, six here and two in reproduce.yaml
+# (README "Developer Maintenance").
 
 on:
   push:

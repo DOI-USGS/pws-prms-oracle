@@ -197,6 +197,12 @@ From the root of a clone of this repository:
     pip install -e . --no-deps
     git config core.hooksPath .githooks   # optional: ruff check + format before each commit
 
+The install must be editable (`-e`) and from a clone: the package finds
+`bin/`, `prms_src/`, `domains/` and `envs/` relative to its own source
+files, and those directories are what the keys hash. A plain
+`pip install .` or a wheel puts the package in `site-packages`, where
+none of them exist.
+
 We create the environment from the lock rather than from
 `environment.yaml` or a system gfortran because
 `envs/conda-<platform>.lock` is the exact environment the workflow
@@ -275,6 +281,19 @@ How to regenerate, in a local clone, an answer set a consumer pins.
    (exact on values, dtypes, coordinates and attributes; it is also the
    tool for before/after comparisons of a source change).
 
+Steps 2 to 4 are one command, which exits nonzero unless every file of
+the asset is reproduced (netCDFs through `compare`, the other files byte
+for byte). It reruns the control, overwriting the local answers:
+
+    python -m prms_oracle.reproduce <domain> <control>
+    python -m prms_oracle.reproduce <domain>              # every control, in run order
+
+The on-demand workflow `.github/workflows/reproduce.yaml` (Actions,
+"reproduce", Run workflow) runs it for a chosen domain on Linux, macOS
+and Windows. Nothing runs it automatically: the publishing workflow
+skips a control whose asset exists, so it never regenerates a published
+answer set.
+
 Answers depend on the platform; compare against the asset for yours.
 Every netCDF in an answer set records what produced it in global
 attributes: `model` (the control file's `executable_desc`),
@@ -289,15 +308,16 @@ through its `units`; do not assume one epoch per domain.
 
 ## Developer Maintenance
 
-The workflow's two third-party GitHub Actions (`actions/checkout`,
-`mamba-org/setup-micromamba`) are its
+The workflows' two third-party GitHub Actions (`actions/checkout`,
+`mamba-org/setup-micromamba`) are their
 dependencies, pinned to commits rather than tags
 (`uses: <action>@<commit>  # <tag>`), so a moved tag cannot change what
 runs in the job that publishes the assets. The cost is that updates are
 manual: at each versioned release of this repository (see Citation),
 look up each tag's current commit and paste it
-into every `uses:` line of `.github/workflows/oracle.yaml` (one per
-action in each of its three jobs, six in all):
+into every `uses:` line, eight in all: six in
+`.github/workflows/oracle.yaml` (one per action in each of its three
+jobs) and two in `.github/workflows/reproduce.yaml`:
 
     gh api repos/actions/checkout/git/ref/tags/v6 --jq .object.sha
     gh api repos/mamba-org/setup-micromamba/git/ref/tags/v3 --jq .object.sha
@@ -315,7 +335,10 @@ Additional maintenance is listed in [MAINTENANCE.md](MAINTENANCE.md).
 
 ## Citation
 
-Not yet released; a recommended citation and DOI will be added at release.
+McCreight, J.L., 2026, pywatershed PRMS oracle (version 1.0.0): U.S.
+Geological Survey software release, <https://doi.org/10.5066/P14UD5SN>.
+
+The DOI is reserved and becomes active when version 1.0.0 is released.
 
 ## Contact
 

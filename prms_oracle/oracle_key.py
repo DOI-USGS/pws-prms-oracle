@@ -121,12 +121,14 @@ def source_hash(exe_desc: str, tag: str | None = None) -> str:
 
 
 # package modules that cannot change an answer: release plumbing, the
-# comparison tool and the released-PRMS probe, the variable-table
-# generator (its OUTPUT json is hashed), the key code itself (a change
-# that alters keys does so by construction), the package docstring
+# comparison tool, the reproduction check and the released-PRMS probe,
+# the variable-table generator (its OUTPUT json is hashed), the key code
+# itself (a change that alters keys does so by construction), the
+# package docstring
 CONVERTER_EXCLUDE = (
     "publish.py",
     "compare.py",
+    "reproduce.py",
     "released.py",
     "declvar_scan.py",
     "oracle_key.py",
