@@ -36,6 +36,7 @@ GSFLOW:
 - No GSFLOW source is distributed here.
 - Binaries for an unreleased version of GSFLOW are provided. The binaries here promote floating-point variables to 64-bit precision and output full "G0" precision, which an official release of the same underlying code is unlikely to do.
 - The GSFLOW answers (`fgr_ag_2yr`) have no independent reference: `prms_src/released_comparison/` compares PRMS answers with PRMS as the USGS releases it, but the GSFLOW binaries are built from source not yet released, so until GSFLOW releases, the binaries themselves are the only reference for those answers.
+- On Windows, the `fgr_ag_2yr` `spinup` answers are not reproducible bit for bit in two variables: `ag_irrigation_add` and `ag_soilwater_deficit`, at three HRUs (zero-based indices 95, 96, 97) on every day, hold either `0.0` or a value smaller than 1e-307 inch that changes from run to run. Read those values as zero. Every other file of that answer set, and every `fgr_ag_2yr` answer on Linux and macOS, reproduces byte for byte (`prms_oracle.reproduce`).
 
 ### Compilers and platforms
 
