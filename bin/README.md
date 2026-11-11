@@ -20,7 +20,7 @@ USGS maintainer (E. Morway), carried on branch
 `rebase_output_precision_pws`; the changes are expected to appear in the
 next GSFLOW release. The source is not public yet: the repositories below
 are a USGS-internal project and its mirror. Until GSFLOW releases, these
-binaries are the reference and the source is available on request: open
+binaries are the reference. The source may be available on request: open
 an issue in this repository. The repository and CI links below resolve
 only for members of the internal project; they are kept as the record of
 where the binaries came from.
