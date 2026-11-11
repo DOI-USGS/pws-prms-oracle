@@ -28,11 +28,20 @@ Output formatting only, so the csv carries full double precision:
 - `prms/soltab.f90`: `soltab_debug` written with `F17.10` and with the `Soltab_horad_potsw` table added; 5.2.1.1 writes it as `soltab_debug_5.2.1.1`.
 
 Changes that alter computed values (pywatershed implements the same
-behaviour, so the answers match it, not the release):
+behaviour, so the answers match it, not the release). Each is either a
+convention or a defect fix.
 
-- `prms5.2.1/prms/prms_constants.f90`: `CLOSEZERO = 1.20e-7` and `DNEARZERO = 2.23e-16` in place of `EPSILON(0.0)` and `EPSILON(0.0D0)`.
-- `prms5.2.1/prms/snowcomp.f90`: the pack is cleared when `Pkwater_equiv <= DNEARZERO` (was `<= 0`); `Pk_ice` and `Freeh2o` cleared as doubles; sublimation that removes all pack ice also moves `pk_ice` into `freeh2o` before clearing (mass balance); `Pkwater_equiv = 0.0D0` after negative evaporation is applied unconditionally (the release applies it only when `print_debug > -1`).
-- `prms5.2.1.1/prms/climate_hru.f90`: the fallback that silently turns humidity CBH off when the file is missing is removed; a missing humidity file is an error.
+Conventions, adopted so that PRMS and pywatershed take the same branch
+where a calculation sits on a threshold; PRMS need not share them:
+
+- `prms5.2.1/prms/prms_constants.f90`: `CLOSEZERO = 1.20e-7` and `DNEARZERO = 2.23e-16` in place of `EPSILON(0.0)` and `EPSILON(0.0D0)`. Literal values are the same in a single- and a double-precision build (`-freal-4-real-8` promotes `EPSILON(0.0)`) and the same in Fortran and Python, whose machine-epsilon definitions need not agree.
+- `prms5.2.1/prms/snowcomp.f90`: the pack is cleared when `Pkwater_equiv <= DNEARZERO` (was `<= 0`); `Pk_ice` and `Freeh2o` cleared as doubles.
+
+Defect fixes, none yet reported to the PRMS maintainers:
+
+- `prms5.2.1/prms/snowcomp.f90`: sublimation that removes all pack ice also moves `pk_ice` into `freeh2o` before clearing (mass balance).
+- `prms5.2.1/prms/snowcomp.f90`: `Pkwater_equiv = 0.0D0` after negative evaporation is applied unconditionally (the release applies it only when `print_debug > -1`, so its answers depend on a debug setting).
+- `prms5.2.1.1/prms/climate_hru.f90`: the fallback that silently turns humidity CBH off when the file is missing is removed; a missing humidity file is an error. With the fallback, the release never reads a humidity file that is present (`released_comparison/README.md`).
 - `prms5.2.1.1/prms/stream_temp.f90`: `Seg_humid` is reset to zero each time step before HRU accumulation in the CBH case.
 
 The full diffs against the release source are reproducible with

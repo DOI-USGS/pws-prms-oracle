@@ -306,6 +306,12 @@ converter does; the CBH netCDFs a `make_cbh_only` control generates
 count from `1979-01-01`, as pywatershed's CBH files do. Decode `time`
 through its `units`; do not assume one epoch per domain.
 
+Each variable's `units` attribute is copied from its declaration in the
+PRMS source. Two of those strings are placeholders, not units:
+`temp_units` and `elev_units` mean the unit chosen by the parameter of
+that name in the domain's parameter file (0: degrees Fahrenheit, feet;
+1: degrees Celsius, meters).
+
 ## Developer Maintenance
 
 The workflows' two third-party GitHub Actions (`actions/checkout`,
