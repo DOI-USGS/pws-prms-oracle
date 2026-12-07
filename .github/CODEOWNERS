@@ -1,0 +1,4 @@
+# Changes to the workflows, and to this file, need review by a code owner
+# (branch protection on main: "Require review from Code Owners").
+/.github/workflows/ @DOI-USGS/pywatershed-team
+/.github/CODEOWNERS @DOI-USGS/pywatershed-team
